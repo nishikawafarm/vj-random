@@ -1,5 +1,6 @@
 // 切り替えの判定とトランジションの抽選（R3, R5, R6）
-import type { Params, TransitionKind } from '../../shared/types'
+import { TRANSITION_IDS, type Params } from '../../shared/types'
+import type { TransitionKind } from '../../shared/types'
 import { clamp, randomBetween, weightedPick, type Rng } from './random'
 
 /** カオス度 0〜100 を確率の倍率 0〜2 に変換する（50 で等倍） */
@@ -43,13 +44,14 @@ export interface TransitionChoice {
 
 /** トランジションの種類と長さ（拍）を選ぶ。強いキックで切り替わった場合はカットを優先する */
 export function pickTransition(
-  params: Pick<Params, 'transitionWeights' | 'transitionMinBeats' | 'transitionMaxBeats' | 'cutOnStrongKick'>,
+  params: Pick<Params, 'transitions' | 'transitionMinBeats' | 'transitionMaxBeats' | 'cutOnStrongKick'>,
   rng: Rng,
   strongKick = false
 ): TransitionChoice {
-  if (strongKick && params.cutOnStrongKick) return { kind: 'cut', beats: 0 }
-  const kinds = Object.keys(params.transitionWeights) as TransitionKind[]
-  const kind = weightedPick(kinds, (k) => params.transitionWeights[k], rng) ?? 'crossfade'
+  if (strongKick && params.cutOnStrongKick && params.transitions.cut.enabled) return { kind: 'cut', beats: 0 }
+  const kinds = TRANSITION_IDS.filter((k) => params.transitions[k].enabled)
+  // すべてオフにされていたらカットで切り替える（映像を止めない）
+  const kind = weightedPick(kinds, (k) => params.transitions[k].weight, rng) ?? 'cut'
   if (kind === 'cut') return { kind, beats: 0 }
   const min = Math.min(params.transitionMinBeats, params.transitionMaxBeats)
   const max = Math.max(params.transitionMinBeats, params.transitionMaxBeats)

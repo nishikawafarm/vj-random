@@ -6,7 +6,14 @@ export class MediaPicker {
   private recent: string[] = []
 
   /** 次に出す素材を選ぶ。候補が無ければ null */
-  pick(items: readonly MediaItem[], params: Pick<Params, 'videoRatio' | 'recentExclusion'>, rng: Rng, currentId?: string): MediaItem | null {
+  pick(
+    items: readonly MediaItem[],
+    params: Pick<Params, 'videoRatio' | 'recentExclusion'>,
+    rng: Rng,
+    currentId?: string,
+    /** 重みの補正（長い動画ほど出やすくする、R15） */
+    weightOf: (m: MediaItem) => number = (m) => m.weight
+  ): MediaItem | null {
     const usable = items.filter((m) => !m.excluded && m.weight > 0)
     if (usable.length === 0) return null
 
@@ -26,7 +33,7 @@ export class MediaPicker {
     if (candidates.length === 0) candidates = pool.filter((m) => m.id !== currentId)
     if (candidates.length === 0) candidates = pool
 
-    return weightedPick(candidates, (m) => m.weight, rng)
+    return weightedPick(candidates, weightOf, rng)
   }
 
   /** 実際に表示したら記録する */
