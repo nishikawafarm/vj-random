@@ -46,7 +46,12 @@ function createControlWindow(): void {
     height: 900,
     title: 'vj-random 操作画面',
     backgroundColor: '#0E1014',
-    webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: false }
+    webPreferences: {
+      preload: join(__dirname, '../preload/index.js'),
+      sandbox: false,
+      // 拍の時計と抽選はこのウィンドウで動くため、ほかのウィンドウに隠れても処理を間引かせない（映像を止めない）
+      backgroundThrottling: false
+    }
   })
   load(controlWindow, 'control')
   controlWindow.on('closed', () => {
