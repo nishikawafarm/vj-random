@@ -1,7 +1,9 @@
 // 出力ウィンドウ：描画だけを担当する。操作ウィンドウからの命令で素材を切り替える（R2, R4, R5, R7, R13, R17）
 import { screenToSource } from '../../shared/homography'
-import { DEFAULT_CORRECTION, EFFECT_IDS, type FitMode, type MediaItem, type OutputCommand, type OutputCorrection, type TransitionKind } from '../../shared/types'
+import { overlayRect } from '../../shared/overlayLayout'
+import { DEFAULT_CORRECTION, EFFECT_IDS, type FitMode, type MediaItem, type OutputCommand, type OutputCorrection, type OverlayContent, type OverlayLayout, type TransitionKind } from '../../shared/types'
 import { MediaSlot } from './mediaSlot'
+import { loadOverlay, type OverlayTexture } from './overlayLayer'
 import { EFFECT_SHADER, FINAL_SHADER, SCENE_SHADER, TRANSITION_MODE, VERTEX_SHADER } from './shaders'
 
 const canvas = document.getElementById('out') as HTMLCanvasElement
@@ -103,6 +105,12 @@ let standbyLevel = 0
 let standbyFadeMs = 2000
 let correction: OutputCorrection = DEFAULT_CORRECTION
 let screenMatrix = toColumnMajor(screenToSource(correction.corners))
+// ロゴ・文字の重ね表示（R22）
+let overlayTex: OverlayTexture | null = null
+let overlayLayout: OverlayLayout = { position: 'center', size: 30, opacity: 90 }
+let overlayLevel = 0
+let overlayScale = 1
+let overlayRequest = 0
 
 const DIRECTIONS: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]]
 
@@ -206,6 +214,21 @@ async function setStandby(on: boolean, item: MediaItem | null, fadeMs: number): 
   standbyTarget = on ? 1 : 0
 }
 
+/** 重ねる中身を差し替える。読み込み中に次の差し替えが来たら、古い方は捨てる */
+async function setOverlay(content: OverlayContent | null): Promise<void> {
+  const request = ++overlayRequest
+  const tex = content ? await loadOverlay(gl, content) : null
+  if (request !== overlayRequest) {
+    tex?.dispose()
+    return
+  }
+  if (content && !tex && content.kind === 'image') {
+    window.vj.emitOutputEvent({ type: 'loadError', itemId: content.item.id, message: 'ロゴを読み込めませんでした' })
+  }
+  overlayTex?.dispose()
+  overlayTex = tex
+}
+
 function handle(command: OutputCommand): void {
   switch (command.type) {
     case 'show':
@@ -241,6 +264,16 @@ function handle(command: OutputCommand): void {
       break
     case 'standby':
       void setStandby(command.on, command.item, command.fadeMs)
+      break
+    case 'overlay':
+      void setOverlay(command.content)
+      break
+    case 'overlayLayout':
+      overlayLayout = command.layout
+      break
+    case 'overlayLevel':
+      overlayLevel = command.level
+      overlayScale = command.scale
       break
     case 'correction':
       correction = command.value
@@ -346,6 +379,15 @@ function render(now: number): void {
   // 待機画像（ロゴ・告知）は端が切れないよう、設定にかかわらず全体を表示する（R13）
   const [sx, sy] = fitScale(standbySlot, 'contain')
   gl.uniform2f(final.u('uStandbyScale'), sx, sy)
+  // ロゴ・文字（R22）。テストパターン中は出さない
+  bindTex(3, overlayTex?.texture ?? null)
+  gl.uniform1i(final.u('uOverlayTex'), 3)
+  gl.uniform1i(final.u('uHasOverlay'), overlayTex ? 1 : 0)
+  if (overlayTex) {
+    const [l, t, r, b] = overlayRect(overlayLayout, overlayTex.width / overlayTex.height, canvas.width / canvas.height, overlayScale)
+    gl.uniform4f(final.u('uOverlayRect'), l, t, r, b)
+  }
+  gl.uniform1f(final.u('uOverlayAlpha'), testPattern ? 0 : overlayLevel * (overlayLayout.opacity / 100))
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
 
   // 操作画面・iPad のプレビュー用に縮小画像を送る（毎秒 5 コマ程度、R8）

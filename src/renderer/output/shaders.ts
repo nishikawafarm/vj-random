@@ -243,6 +243,11 @@ uniform float uStandby;      // 0〜1
 uniform bool uHasStandby;
 uniform sampler2D uStandbyTex;
 uniform vec2 uStandbyScale;
+// ロゴ・文字の重ね表示（R22）。範囲は素材の座標（左上が原点）で 左・上・右・下
+uniform sampler2D uOverlayTex;
+uniform bool uHasOverlay;
+uniform vec4 uOverlayRect;
+uniform float uOverlayAlpha;
 
 void main() {
   // 画面の座標（左上が原点）から、素材の座標に戻す
@@ -265,6 +270,12 @@ void main() {
         }
       }
       col = mix(col, standby, uStandby);
+    }
+    // ロゴ・文字はエフェクトをかけずに一番上に重ねる。台形補正には一緒に従い、ブラックアウトでは一緒に消える
+    if (uHasOverlay && uOverlayAlpha > 0.0 && src.x >= uOverlayRect.x && src.x <= uOverlayRect.z && src.y >= uOverlayRect.y && src.y <= uOverlayRect.w) {
+      vec2 t = (src - uOverlayRect.xy) / (uOverlayRect.zw - uOverlayRect.xy);
+      vec4 ov = texture(uOverlayTex, t);
+      col = mix(col, ov.rgb, ov.a * uOverlayAlpha);
     }
   }
   outColor = vec4(col * uBrightness, 1.0);
