@@ -117,6 +117,8 @@ describe('MIDI（R12）', () => {
     const b = apcMiniDefaultBindings()
     expect(findBinding(b, { kind: 'note', channel: 0, number: 56, value: 127 })?.target).toBe('action:blackout')
     expect(findBinding(b, { kind: 'note', channel: 0, number: 48, value: 127 })?.target).toBe('fx:rgb')
+    // 11 番目のエフェクト（無限ズーム）は 3 段目の 3 番目のパッド
+    expect(findBinding(b, { kind: 'note', channel: 0, number: 42, value: 127 })?.target).toBe('fx:infzoom')
     expect(findBinding(b, { kind: 'cc', channel: 0, number: 56, value: 0 })?.target).toBe('param:brightness')
     expect(findBinding(b, { kind: 'note', channel: 0, number: 112, value: 127 })?.target).toBe('interval:4')
   })

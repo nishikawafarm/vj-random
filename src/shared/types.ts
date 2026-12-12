@@ -24,7 +24,7 @@ export const TRANSITION_IDS = ['cut', 'crossfade', 'wipe', 'zoom', 'noise', 'gli
 export type TransitionKind = (typeof TRANSITION_IDS)[number]
 
 /** エフェクト（R4）。順番は出力シェーダーの uFx 配列と対応する */
-export const EFFECT_IDS = ['rgb', 'glitch', 'invert', 'hue', 'mosaic', 'kaleido', 'zoom', 'blur', 'feedback', 'strobe'] as const
+export const EFFECT_IDS = ['rgb', 'glitch', 'invert', 'hue', 'mosaic', 'kaleido', 'zoom', 'blur', 'feedback', 'strobe', 'infzoom'] as const
 export type EffectId = (typeof EFFECT_IDS)[number]
 
 export type EffectCategory = 'color' | 'shape' | 'move' | 'light'
@@ -51,7 +51,8 @@ export const EFFECTS: Record<EffectId, EffectInfo> = {
   zoom: { id: 'zoom', name: 'ズーム脈動', description: '拍に合わせて拡大・縮小する', category: 'move', band: 'low', flashing: false },
   blur: { id: 'blur', name: 'ぼかし', description: '高音に合わせて画面をぼかす', category: 'move', band: 'high', flashing: false },
   feedback: { id: 'feedback', name: 'フィードバック', description: '前の画面を残像として重ねる', category: 'move', band: 'all', flashing: false },
-  strobe: { id: 'strobe', name: 'ストロボ', description: '白く光らせる。1秒3回までに制限', category: 'light', band: 'low', flashing: true }
+  strobe: { id: 'strobe', name: 'ストロボ', description: '白く光らせる。1秒3回までに制限', category: 'light', band: 'low', flashing: true },
+  infzoom: { id: 'infzoom', name: '無限ズーム', description: '入れ子になった画面の奥へズームし続ける', category: 'move', band: 'low', flashing: false }
 }
 
 export const TRANSITION_NAMES: Record<TransitionKind, string> = {
@@ -200,7 +201,8 @@ export const DEFAULT_PARAMS: Params = {
     zoom: { enabled: true, weight: 70 },
     blur: { enabled: true, weight: 30 },
     feedback: { enabled: true, weight: 50 },
-    strobe: { enabled: false, weight: 50 }
+    strobe: { enabled: false, weight: 50 },
+    infzoom: { enabled: true, weight: 40 }
   },
   flashLimitEnabled: true,
   brightness: 100,

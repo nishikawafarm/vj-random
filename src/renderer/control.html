@@ -75,10 +75,10 @@
       @keyframes blurx { 50% { filter:blur(4px); } } @keyframes spin { to { transform:rotate(360deg); } }
       @keyframes jit { 0%,100% { transform:translateX(0); } 30% { transform:translateX(-6px); } 60% { transform:translateX(5px); } }
       @keyframes inv { 0%,45% { filter:none; } 50%,95% { filter:invert(1); } } @keyframes flash { 0%,80% { filter:none; } 90% { filter:brightness(2.2); } }
-      @keyframes slide { 0%,20% { transform:translateX(0); } 60%,100% { transform:translateX(-50%); } } @keyframes fade { 0%,20% { opacity:1; } 60%,100% { opacity:0; } }
+      @keyframes infz { from { transform:scale(1); } to { transform:scale(2); } } @keyframes slide { 0%,20% { transform:translateX(0); } 60%,100% { transform:translateX(-50%); } } @keyframes fade { 0%,20% { opacity:1; } 60%,100% { opacity:0; } }
       .fx-hue { animation:hue 4s linear infinite; } .fx-zoom { animation:pulse 1s ease-in-out infinite; } .fx-blur { animation:blurx 2s ease-in-out infinite; }
       .fx-kaleido { animation:spin 8s linear infinite; } .fx-glitch { animation:jit .6s steps(3) infinite; } .fx-invert { animation:inv 2s infinite; }
-      .fx-strobe { animation:flash 1.5s infinite; } .fx-slide, .fx-wipe { animation:slide 2.4s ease-in-out infinite alternate; } .fx-crossfade, .fx-feedback { animation:fade 2.4s ease-in-out infinite alternate; }
+      .fx-strobe { animation:flash 1.5s infinite; } .fx-infzoom { animation:infz 2s linear infinite; } .fx-slide, .fx-wipe { animation:slide 2.4s ease-in-out infinite alternate; } .fx-crossfade, .fx-feedback { animation:fade 2.4s ease-in-out infinite alternate; }
       .fx-rgb { filter:drop-shadow(5px 0 0 rgba(255,0,80,.8)) drop-shadow(-5px 0 0 rgba(0,220,255,.8)); } .fx-mosaic, .fx-noise { filter:blur(2px) contrast(2.2) saturate(1.6); }
       /* 出力補正（R17） */
       .corr { position:relative; aspect-ratio:16/9; background:#000; border-radius:8px; overflow:visible; }

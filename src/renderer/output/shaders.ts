@@ -110,11 +110,11 @@ void main() {
   outColor = vec4(color.rgb, 1.0);
 }`
 
-/** エフェクト：uFx の順番は EFFECT_IDS と同じ（rgb, glitch, invert, hue, mosaic, kaleido, zoom, blur, feedback, strobe） */
+/** エフェクト：uFx の順番は EFFECT_IDS と同じ（rgb, glitch, invert, hue, mosaic, kaleido, zoom, blur, feedback, strobe, infzoom） */
 export const EFFECT_SHADER = `${COMMON}
 uniform sampler2D uScene;
 uniform sampler2D uPrev;
-uniform float uFx[10];
+uniform float uFx[11];
 
 vec3 hueRotate(vec3 c, float a) {
   const vec3 k = vec3(0.57735);
@@ -127,6 +127,16 @@ void main() {
   float aspect = uResolution.x / uResolution.y;
 
   // 形を変える効果（座標をずらす）
+  // 無限ズーム：画面の中に半分の大きさの同じ画面が入れ子になり、その奥へズームし続ける（2秒で1段）
+  if (uFx[10] > 0.0) {
+    const float LEVEL = 2.0;
+    vec2 c = (uv - 0.5) / pow(LEVEL, fract(uTime * 0.5));
+    // 画面の縦横比のまま入れ子にするため、中心からの距離は「縦横それぞれの割合」の大きい方で測る
+    float m = max(max(abs(c.x), abs(c.y)) * 2.0, 1e-4);
+    float n = min(floor(-log2(m)), 12.0);
+    vec2 z = c * pow(LEVEL, n) + 0.5;
+    uv = mix(uv, z, uFx[10]);
+  }
   if (uFx[5] > 0.0) {
     vec2 c = (uv - 0.5) * vec2(aspect, 1.0);
     float r = length(c);
