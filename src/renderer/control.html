@@ -160,6 +160,7 @@
             <div class="meter"><span>高音</span><div><i id="mHigh"></i></div></div>
           </section>
           <button id="btnFxNow" data-target="action:fxNow" class="on" style="height:44px">エフェクトを今すぐ発動（キー E）</button>
+          <button id="btnOverlay" data-target="action:overlay" style="height:44px">ロゴ・文字を出す／消す（キー L）</button>
           <section>
             <h2>プリセット <small>キー 1〜9 で呼び出し</small></h2>
             <div class="chips" id="presets"></div>
@@ -253,6 +254,25 @@
               <label>切り替え時間 <select id="silenceFade"><option value="0">すぐ</option><option value="1">1秒</option><option value="2">2秒</option><option value="3">3秒</option><option value="5">5秒</option></select></label>
             </div>
             <div class="hint" style="margin-top:6px">待機画像は、素材フォルダの中の「待機画像」フォルダに入れてください（ランダム切り替えには使われません）。</div>
+          </section>
+          <section>
+            <h2>ロゴ・文字の重ね表示（R22）</h2>
+            <div class="row">
+              <label><input type="checkbox" id="overlayAuto" /> たまに自動で出す</label>
+              <label>抽選 <select id="overlayInterval"><option value="8">8拍ごと</option><option value="16">16拍ごと</option><option value="32">32拍ごと</option><option value="64">64拍ごと</option></select></label>
+              <label>位置 <select id="overlayPosition"><option value="center">中央</option><option value="top">上</option><option value="bottom">下</option><option value="topLeft">左上</option><option value="topRight">右上</option><option value="bottomLeft">左下</option><option value="bottomRight">右下</option></select></label>
+              <label><input type="checkbox" id="overlayPulse" /> 拍に合わせて脈動</label>
+            </div>
+            <div class="params" id="overlayParams" style="margin-top:6px"></div>
+            <div class="hint" style="margin-top:6px">ロゴは、素材フォルダの中の「ロゴ」フォルダに透過 PNG で入れてください（今 <b id="logoCount">0</b> 件）。すぐに出す・消すときは「本番」タブのボタンかキー L。</div>
+            <h3 style="margin:10px 0 4px">文字（DJ ネームなど）</h3>
+            <div id="overlayTexts"></div>
+            <div class="row" style="margin-top:6px">
+              <input id="ovText" type="text" placeholder="DJ ネームなど" style="flex:1" />
+              <select id="ovFont"></select>
+              <input id="ovColor" type="color" value="#ffffff" />
+              <button id="btnOvAdd">追加</button>
+            </div>
           </section>
           <section>
             <h2>長い動画（R15）</h2>

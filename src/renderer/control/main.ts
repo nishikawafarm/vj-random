@@ -4,6 +4,8 @@ import {
   DEFAULT_CORRECTION,
   EFFECTS,
   EFFECT_IDS,
+  LOGO_GROUP,
+  OVERLAY_FONTS,
   STANDBY_GROUP,
   TRANSITION_IDS,
   TRANSITION_NAMES,
@@ -15,6 +17,8 @@ import {
   type MidiBinding,
   type OutputCommand,
   type OutputCorrection,
+  type OverlayContent,
+  type OverlayText,
   type Params,
   type Preset,
   type RemoteCommand,
@@ -25,6 +29,7 @@ import { AudioInput, listAudioInputs, type AudioFrame } from '../audio/audioInpu
 import { EffectEngine } from '../engine/effects'
 import { FlashLimiter } from '../engine/flashLimiter'
 import { MediaPicker } from '../engine/picker'
+import { OverlayScheduler, pickOverlay } from '../engine/overlay'
 import { SwitchScheduler, pickTransition } from '../engine/scheduler'
 import { SegmentTracker } from '../engine/segments'
 import { BeatClock, BpmEstimator, TapTempo, foldBpm } from '../engine/tempo'
@@ -45,6 +50,7 @@ let activePreset = 0
 let midiBindings: Record<string, MidiBinding[]> = {}
 let corrections: Record<string, OutputCorrection> = { 標準: structuredClone(DEFAULT_CORRECTION) }
 let activeCorrection = '標準'
+let overlayTexts: OverlayText[] = []
 
 let items: MediaItem[] = []
 const failedIds = new Set<string>()
@@ -61,6 +67,7 @@ let resumeOnNextBeat = false
 let soundSince: number | null = null
 let standbyIndex = 0
 let forcedTransition: TransitionKind | null = null
+let overlayContent: OverlayContent | null = null
 
 const picker = new MediaPicker()
 const scheduler = new SwitchScheduler()
@@ -69,6 +76,7 @@ const estimator = new BpmEstimator()
 const flashLimiter = new FlashLimiter()
 const effects = new EffectEngine()
 const segments = new SegmentTracker()
+const overlay = new OverlayScheduler()
 let clock = new BeatClock(120, performance.now())
 let currentBeat = 0
 let lastTapAt = -Infinity
@@ -93,7 +101,8 @@ function saveSoon(): void {
       midi: midiBindings,
       corrections,
       activeCorrection,
-      segmentCounts: segments.counts
+      segmentCounts: segments.counts,
+      overlayTexts
     }
     void window.vj.saveSettings(settings)
   }, 500)
@@ -101,9 +110,12 @@ function saveSoon(): void {
 
 // ================= 素材 =================
 const standbyItems = (): MediaItem[] => items.filter((m) => m.group === STANDBY_GROUP && m.kind === 'image' && !failedIds.has(m.id))
-const groupNames = (): string[] => [...new Set(items.filter((m) => m.group !== STANDBY_GROUP).map((m) => m.group))]
+const logoItems = (): MediaItem[] => items.filter((m) => m.group === LOGO_GROUP && m.kind === 'image' && !failedIds.has(m.id))
+/** 「待機画像」「ロゴ」フォルダはランダム切り替えに使わない */
+const isRandomGroup = (group: string): boolean => group !== STANDBY_GROUP && group !== LOGO_GROUP
+const groupNames = (): string[] => [...new Set(items.filter((m) => isRandomGroup(m.group)).map((m) => m.group))]
 const usableItems = (): MediaItem[] =>
-  items.filter((m) => m.group !== STANDBY_GROUP).map((m) => (disabledGroups.has(m.group) || failedIds.has(m.id) ? { ...m, excluded: true } : m))
+  items.filter((m) => isRandomGroup(m.group)).map((m) => (disabledGroups.has(m.group) || failedIds.has(m.id) ? { ...m, excluded: true } : m))
 
 async function loadFolder(folder: string): Promise<void> {
   mediaFolder = folder
@@ -114,6 +126,7 @@ async function loadFolder(folder: string): Promise<void> {
   $('mediaCount').textContent = String(items.length)
   $('videoCount').textContent = String(items.filter((m) => m.kind === 'video').length)
   $('standbyCount').textContent = String(standbyItems().length)
+  $('logoCount').textContent = String(logoItems().length)
   renderGroups()
   renderMediaList()
   log(`素材を ${items.length} 件読み込みました`)
@@ -175,6 +188,7 @@ function setParam(key: keyof Params, value: number): void {
   if (key === 'brightness') send({ type: 'brightness', value: v })
   if (key === 'gainDb') audio.setGainDb(v)
   if (key === 'noiseGateDb') audio.noiseGateDb = v
+  if (key === 'overlaySize' || key === 'overlayOpacity') sendOverlayLayout()
   refreshSliders()
   changed()
 }
@@ -207,6 +221,53 @@ function updateStandby(): void {
   changed()
 }
 
+// ---- ロゴ・文字の重ね表示（R22） ----
+const overlayChoices = (): OverlayContent[] => [
+  ...logoItems().map((item): OverlayContent => ({ kind: 'image', item })),
+  ...overlayTexts.filter((t) => t.text.trim()).map((text): OverlayContent => ({ kind: 'text', text }))
+]
+const sameOverlay = (a: OverlayContent, b: OverlayContent): boolean =>
+  a.kind === 'image' && b.kind === 'image' ? a.item.id === b.item.id : a.kind === 'text' && b.kind === 'text' ? a.text === b.text : false
+
+/** 出す中身を選んで出力へ送る（表示の始まりに呼ぶ） */
+function startOverlay(): void {
+  overlayContent = pickOverlay(overlayChoices(), overlayContent, rng, sameOverlay)
+  send({ type: 'overlay', content: overlayContent })
+  changed()
+}
+
+function sendOverlayLayout(): void {
+  send({ type: 'overlayLayout', layout: { position: params.overlayPosition, size: params.overlaySize, opacity: params.overlayOpacity } })
+}
+
+function toggleOverlay(): void {
+  if (overlayChoices().length === 0) {
+    log('重ねるロゴ・文字がありません。「設定」タブで文字を追加するか、素材フォルダの「ロゴ」フォルダに画像を入れてください', true)
+    return
+  }
+  if (overlay.toggle(clock.position(performance.now()))) startOverlay()
+  else changed()
+}
+
+function renderOverlayTexts(): void {
+  const box = $('overlayTexts')
+  box.innerHTML = ''
+  if (overlayTexts.length === 0) box.append(el('span', { className: 'hint' }, 'まだありません'))
+  overlayTexts.forEach((t, i) => {
+    const row = el('div', { className: 'row' })
+    const sample = el('b', {}, t.text)
+    sample.style.color = t.color
+    const del = el('button', {}, '削除')
+    del.onclick = () => {
+      overlayTexts.splice(i, 1)
+      renderOverlayTexts()
+      changed()
+    }
+    row.append(sample, el('span', { className: 'hint' }, OVERLAY_FONTS[t.font]?.name ?? ''), del)
+    box.append(row)
+  })
+}
+
 function tapAlign(): void {
   const now = performance.now()
   lastTapAt = now
@@ -230,6 +291,7 @@ function applyPreset(index: number): void {
   pickup.release()
   syncInputs()
   send({ type: 'brightness', value: params.brightness })
+  sendOverlayLayout()
   renderGroups()
   prepareNext()
   log(`プリセット「${preset.name}」を呼び出しました`)
@@ -270,6 +332,7 @@ function runTarget(target: string, opts: { shift?: boolean; unit?: number } = {}
           break
         }
         case 'check': selectTab('check'); break
+        case 'overlay': toggleOverlay(); break
       }
       break
     case 'fx':
@@ -347,6 +410,7 @@ function controlState(): ControlState {
     activePreset,
     groups: groupNames().map((name) => ({ name, count: items.filter((m) => m.group === name).length, enabled: !disabledGroups.has(name) })),
     activeEffects: effects.active.map((a) => a.id),
+    overlay: overlay.isShowing(clock.position(performance.now())),
     nowName: currentItem?.name ?? '',
     nextName: nextItem?.name ?? ''
   }
@@ -368,6 +432,7 @@ function renderStatus(): void {
   $('btnBlackout').classList.toggle('on', blackout)
   $('btnFreeze').classList.toggle('on', frozen)
   $('btnStandby').classList.toggle('on', manualStandby || autoStandby)
+  $('btnOverlay').classList.toggle('on', overlay.isShowing(clock.position(performance.now())))
   $('btnTest').classList.toggle('on', testPattern)
   $('btnCorrTest').classList.toggle('on', testPattern)
   $('bpm').textContent = clock.bpm.toFixed(1)
@@ -387,6 +452,10 @@ function syncInputs(): void {
   $<HTMLSelectElement>('fitMode').value = params.fitMode
   $<HTMLInputElement>('longBoost').checked = params.longVideoBoost
   $<HTMLInputElement>('flashLimit').checked = params.flashLimitEnabled
+  $<HTMLInputElement>('overlayAuto').checked = params.overlayAuto
+  $<HTMLSelectElement>('overlayInterval').value = String(params.overlayIntervalBeats)
+  $<HTMLSelectElement>('overlayPosition').value = params.overlayPosition
+  $<HTMLInputElement>('overlayPulse').checked = params.overlayPulse
   refreshSliders()
   renderPresets()
 }
@@ -481,6 +550,8 @@ function onBeat(beat: number): void {
     standbyIndex++
     updateStandby()
   }
+  // ロゴ・文字をたまに出す（R22）
+  if (overlay.onBeat(beat, params, rng, overlayChoices().length > 0)) startOverlay()
   publish()
   if (frozen || items.length === 0) return
   const decision = scheduler.onBeat(beat, params, rng)
@@ -495,6 +566,7 @@ window.setInterval(updateTempoFromAudio, 1000)
 // エフェクトの強さを毎フレーム出力へ送る
 let lastFxAt = performance.now()
 let lastFxSent = ''
+let lastOverlaySent = ''
 window.setInterval(() => {
   const now = performance.now()
   const f = latestFrame
@@ -504,6 +576,15 @@ window.setInterval(() => {
   if (key !== lastFxSent) {
     lastFxSent = key
     send({ type: 'effects', values })
+  }
+  // ロゴ・文字のフェードと脈動（R22）
+  const ov = overlay.level(clock.position(now), params)
+  const ovKey = `${ov.level.toFixed(3)},${ov.scale.toFixed(3)}`
+  if (ovKey !== lastOverlaySent) {
+    // 消え終わったら、表示中のボタンやランプを消すために知らせる
+    if (ov.level === 0 && lastOverlaySent !== '' && !lastOverlaySent.startsWith('0.000')) changed()
+    lastOverlaySent = ovKey
+    send({ type: 'overlayLevel', level: ov.level, scale: ov.scale })
   }
 }, 16)
 
@@ -682,6 +763,9 @@ window.vj.onOutputEvent((event) => {
       send({ type: 'freeze', on: frozen })
       send({ type: 'testPattern', on: testPattern })
       send({ type: 'correction', value: corrections[activeCorrection] ?? DEFAULT_CORRECTION })
+      sendOverlayLayout()
+      lastOverlaySent = ''
+      if (overlayContent) send({ type: 'overlay', content: overlayContent })
       if (manualStandby || autoStandby) updateStandby()
       if (currentItem) send({ type: 'show', item: currentItem, transition: 'cut', durationMs: 0, startSeconds: null, startRatio: rng() * 0.9 })
       if (nextItem) send({ type: 'preload', item: nextItem, startSeconds: nextStart.seconds, startRatio: nextStart.ratio })
@@ -767,6 +851,7 @@ function buildParamPanels(): void {
   add('params', ['chaos', 'switchProbability', 'effectProbability', 'effectReactivity', 'transitionMaxBeats', 'brightness'])
   add('fxParams', ['effectProbability', 'effectReactivity', 'effectMaxBeats', 'maxSimultaneousEffects', 'transitionMaxBeats'])
   add('moreParams', ['videoRatio', 'maxHoldBeats', 'gainDb', 'noiseGateDb', 'silenceSeconds', 'segmentSeconds'])
+  add('overlayParams', ['overlayProbability', 'overlayDurationBeats', 'overlaySize', 'overlayOpacity'])
 }
 
 // ---- 効果の選択画面（R14） ----
@@ -1067,6 +1152,42 @@ function wire(): void {
     if (!params.flashLimitEnabled) log('点滅の制限を解除しました', true)
     changed()
   }
+  // ロゴ・文字の重ね表示（R22）
+  $('btnOverlay').onclick = () => runTarget('action:overlay')
+  $<HTMLInputElement>('overlayAuto').onchange = (e) => {
+    params.overlayAuto = (e.target as HTMLInputElement).checked
+    changed()
+  }
+  $<HTMLSelectElement>('overlayInterval').onchange = (e) => {
+    params.overlayIntervalBeats = Number((e.target as HTMLSelectElement).value) as Params['overlayIntervalBeats']
+    changed()
+  }
+  $<HTMLSelectElement>('overlayPosition').onchange = (e) => {
+    params.overlayPosition = (e.target as HTMLSelectElement).value as Params['overlayPosition']
+    sendOverlayLayout()
+    changed()
+  }
+  $<HTMLInputElement>('overlayPulse').onchange = (e) => {
+    params.overlayPulse = (e.target as HTMLInputElement).checked
+    changed()
+  }
+  const fontSelect = $<HTMLSelectElement>('ovFont')
+  for (const [key, f] of Object.entries(OVERLAY_FONTS)) fontSelect.append(el('option', { value: key }, f.name))
+  $('btnOvAdd').onclick = () => {
+    const input = $<HTMLInputElement>('ovText')
+    const text = input.value.trim()
+    if (!text) return
+    const entry = { text, font: fontSelect.value, color: $<HTMLInputElement>('ovColor').value }
+    // 同じ文字・フォント・色はひとつだけにする
+    if (overlayTexts.some((t) => t.text === entry.text && t.font === entry.font && t.color === entry.color)) {
+      input.value = ''
+      return
+    }
+    overlayTexts.push(entry)
+    input.value = ''
+    renderOverlayTexts()
+    changed()
+  }
   $<HTMLSelectElement>('midiDevice').onchange = renderMidiTable
   $('btnLearn').onclick = () => {
     learnMode = !learnMode
@@ -1091,7 +1212,7 @@ function wire(): void {
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.repeat) return
     const key = e.key.toLowerCase()
     if (/^[1-9]$/.test(key)) return applyPreset(Number(key) - 1)
-    const map: Record<string, string> = { b: 'action:blackout', f: 'action:freeze', t: 'action:testPattern', w: 'action:standby', e: 'action:fxNow', arrowright: 'action:next', ' ': 'action:tap' }
+    const map: Record<string, string> = { b: 'action:blackout', f: 'action:freeze', t: 'action:testPattern', w: 'action:standby', e: 'action:fxNow', l: 'action:overlay', arrowright: 'action:next', ' ': 'action:tap' }
     const target = map[key]
     if (!target) return
     e.preventDefault()
@@ -1112,6 +1233,7 @@ async function init(): Promise<void> {
     if (saved.corrections && Object.keys(saved.corrections).length) corrections = saved.corrections
     activeCorrection = saved.activeCorrection && corrections[saved.activeCorrection] ? saved.activeCorrection : Object.keys(corrections)[0]
     segments.counts = saved.segmentCounts ?? {}
+    overlayTexts = saved.overlayTexts ?? []
   }
   clock = new BeatClock(120, performance.now())
   wire()
@@ -1119,6 +1241,8 @@ async function init(): Promise<void> {
   syncInputs()
   renderStatus()
   send({ type: 'correction', value: correction() })
+  sendOverlayLayout()
+  renderOverlayTexts()
   await setupAudio()
   try {
     await midi.start()

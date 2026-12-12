@@ -83,6 +83,7 @@
         <button id="next">次へ</button>
         <button id="standby">待機画像</button>
       </div>
+      <button id="overlay" style="height:48px">ロゴ・文字を出す／消す</button>
       <div class="card">
         <div class="bpm"><div><div class="hint">BPM</div><b id="bpm">-</b></div><div class="dots" id="dots"><i></i><i></i><i></i><i></i></div></div>
         <button id="tap">タップテンポ</button>
@@ -165,6 +166,7 @@ function render() {
   $('blackout').classList.toggle('on', state.blackout);
   $('freeze').classList.toggle('on', state.frozen);
   $('standby').classList.toggle('on', state.standby);
+  $('overlay').classList.toggle('on', state.overlay);
   $('preset').textContent = state.presets[state.activePreset] ? 'プリセット：' + state.presets[state.activePreset] : '';
   for (const b of $('tempo').children) b.classList.toggle('on', b.dataset.mode === p.tempoMode);
   for (const input of $('sliders').querySelectorAll('input')) {
@@ -222,6 +224,7 @@ $('blackout').addEventListener('pointerleave', cancelHold);
 $('freeze').onclick = () => action('freeze');
 $('next').onclick = () => action('next');
 $('standby').onclick = () => action('standby');
+$('overlay').onclick = () => action('overlay');
 $('fxNow').onclick = () => action('fxNow');
 for (const b of $('tempo').children) b.onclick = () => action('tempo:' + b.dataset.mode);
 for (const b of document.querySelectorAll('nav button')) b.onclick = () => {

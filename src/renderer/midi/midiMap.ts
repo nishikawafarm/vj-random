@@ -80,7 +80,7 @@ export function apcMiniDefaultBindings(): MidiBinding[] {
   const pad = (row: number, col: number, target: string): void => {
     b.push({ kind: 'note', channel: 0, number: APC.padNote(row, col), target })
   }
-  ;['action:blackout', 'action:freeze', 'action:next', 'action:standby', 'action:tap', 'action:fxNow'].forEach((t, i) => pad(0, i, t))
+  ;['action:blackout', 'action:freeze', 'action:next', 'action:standby', 'action:tap', 'action:fxNow', 'action:overlay'].forEach((t, i) => pad(0, i, t))
   // エフェクトは 2〜3 段目の 16 個に入れ、17 個目は 4 段目（トランジション 7 種）の空いている 8 番目に置く
   EFFECT_IDS.forEach((id, i) => (i < 16 ? pad(1 + Math.floor(i / 8), i % 8, `fx:${id}`) : pad(3, 7, `fx:${id}`)))
   TRANSITION_IDS.forEach((id, i) => pad(3, i, `tr:${id}`))
@@ -123,6 +123,7 @@ export function apcMiniLeds(state: ControlState, bindings: readonly MidiBinding[
       if (arg === 'blackout') led = pad(state.blackout ? 'blink' : false, APC_COLOR.red)
       else if (arg === 'freeze') led = pad(state.frozen, APC_COLOR.blue)
       else if (arg === 'standby') led = pad(state.standby, APC_COLOR.yellow)
+      else if (arg === 'overlay') led = pad(state.overlay, APC_COLOR.orange)
       else if (arg === 'tap') led = pad(state.beat % 4 === 0, APC_COLOR.white)
       else if (arg === 'check') led = single(false)
       else if (arg === 'silenceMode') led = single(state.params.silenceMode !== 'continue')
