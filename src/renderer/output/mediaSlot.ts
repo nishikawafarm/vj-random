@@ -28,9 +28,12 @@ export class MediaSlot {
     return this.element instanceof HTMLVideoElement
   }
 
-  /** 読み込んで表示できる状態にする。startRatio は動画の開始位置（0〜1） */
-  load(startRatio: number): Promise<void> {
-    return withTimeout(this.item.kind === 'video' ? this.loadVideo(startRatio) : this.loadImage(), LOAD_TIMEOUT_MS)
+  /** 動画の長さ（秒）。静止画は 0 */
+  duration = 0
+
+  /** 読み込んで表示できる状態にする。開始位置は秒（分かっていれば）か、長さに対する割合（0〜1） */
+  load(startSeconds: number | null, startRatio: number): Promise<void> {
+    return withTimeout(this.item.kind === 'video' ? this.loadVideo(startSeconds, startRatio) : this.loadImage(), LOAD_TIMEOUT_MS)
   }
 
   private loadImage(): Promise<void> {
@@ -49,7 +52,7 @@ export class MediaSlot {
     })
   }
 
-  private loadVideo(startRatio: number): Promise<void> {
+  private loadVideo(startSeconds: number | null, startRatio: number): Promise<void> {
     return new Promise((resolve, reject) => {
       const video = document.createElement('video')
       video.crossOrigin = 'anonymous'
@@ -62,7 +65,9 @@ export class MediaSlot {
         this.width = video.videoWidth || 1
         this.height = video.videoHeight || 1
         const duration = Number.isFinite(video.duration) ? video.duration : 0
-        video.currentTime = Math.max(0, Math.min(duration - 0.5, duration * startRatio))
+        this.duration = duration
+        const start = startSeconds ?? duration * startRatio
+        video.currentTime = Math.max(0, Math.min(duration - 0.5, start))
       }
       video.oncanplay = () => {
         video.oncanplay = null
