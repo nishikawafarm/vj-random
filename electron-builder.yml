@@ -1,0 +1,22 @@
+# Mac アプリ（vj-random.app）を作る設定。npm run dist で dist/ に作られる
+appId: com.nishikawafarm.vj-random
+productName: vj-random
+directories:
+  output: dist
+files:
+  - out/**
+  - package.json
+mac:
+  target:
+    - target: dir
+      arch: arm64
+  category: public.app-category.entertainment
+  # 配布せず自分の Mac だけで使うため、Apple の署名は使わない（ad-hoc 署名）
+  identity: "-"
+  # ad-hoc 署名では Hardened Runtime を使うと起動に失敗するため切る
+  hardenedRuntime: false
+  extendInfo:
+    # 音声入力（XENYX 302USB・内蔵マイク）を使うため。これがないと macOS がマイクを使わせない
+    NSMicrophoneUsageDescription: 音に合わせて映像を切り替えるため、音声入力を使います。
+    # iPad から操作するため、同じ Wi-Fi の機器と通信する（R16）
+    NSLocalNetworkUsageDescription: iPad から操作するため、同じネットワークの機器と通信します。
