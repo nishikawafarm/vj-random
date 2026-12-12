@@ -136,13 +136,13 @@ void main() {
   float aspect = uResolution.x / uResolution.y;
 
   // 形を変える効果（座標をずらす）
-  // 無限ズーム：画面の中に半分の大きさの同じ画面が入れ子になり、その奥へズームし続ける（2秒で1段）
+  // 無限ズーム：画面の中に丸く切り抜いた半分の大きさの同じ画面が入れ子になり、その奥へズームし続ける（2秒で1段）
   if (uFx[10] > 0.0) {
     const float LEVEL = 2.0;
     vec2 c = (uv - 0.5) / pow(LEVEL, fract(uTime * 0.5));
-    // 画面の縦横比のまま入れ子にするため、中心からの距離は「縦横それぞれの割合」の大きい方で測る
-    float m = max(max(abs(c.x), abs(c.y)) * 2.0, 1e-4);
-    float n = min(floor(-log2(m)), 12.0);
+    // 中心からの距離を縦横比を直した円で測る。いちばん外の円は画面の高さいっぱい（四隅はそのまま見せる）
+    float m = max(length(c * vec2(aspect, 1.0)) * 2.0, 1e-4);
+    float n = clamp(floor(-log2(m)), 0.0, 12.0);
     vec2 z = c * pow(LEVEL, n) + 0.5;
     uv = mix(uv, z, uFx[10]);
   }
