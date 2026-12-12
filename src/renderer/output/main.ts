@@ -5,7 +5,8 @@ import { MediaSlot } from './mediaSlot'
 import { EFFECT_SHADER, FINAL_SHADER, SCENE_SHADER, TRANSITION_MODE, VERTEX_SHADER } from './shaders'
 
 const canvas = document.getElementById('out') as HTMLCanvasElement
-const glOrNull = canvas.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: false })
+// preserveDrawingBuffer: プレビュー用に写し取るとき、描いた中身が消えて黒いコマになり点滅するのを防ぐ（R8）
+const glOrNull = canvas.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: true })
 if (!glOrNull) throw new Error('WebGL2 が使えません')
 const gl: WebGL2RenderingContext = glOrNull
 

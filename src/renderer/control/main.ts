@@ -698,8 +698,7 @@ window.vj.onOutputEvent((event) => {
       $('checkOutput').textContent = `出力 ${outputSize}・${event.value}fps`
       break
     case 'preview':
-      $<HTMLImageElement>('preview').src = event.dataUrl
-      if (currentTab === 'corr') $<HTMLImageElement>('corrPreview').src = event.dataUrl
+      showPreview(event.dataUrl)
       window.vj.publishPreview(event.dataUrl)
       break
     case 'mediaInfo':
@@ -921,6 +920,25 @@ function selectTab(name: string): void {
     renderMidiTable()
     void refreshRemote()
   }
+}
+
+// プレビュー（R8）：次の画像を読み終えてから差し替え、読み込み中に空白が見えないようにする
+let previewDecoding = false
+function showPreview(dataUrl: string): void {
+  if (previewDecoding) return
+  previewDecoding = true
+  const img = new Image()
+  img.src = dataUrl
+  img
+    .decode()
+    .then(() => {
+      $<HTMLImageElement>('preview').src = dataUrl
+      if (currentTab === 'corr') $<HTMLImageElement>('corrPreview').src = dataUrl
+    })
+    .catch(() => undefined)
+    .finally(() => {
+      previewDecoding = false
+    })
 }
 
 // ================= ボタンとキーボード =================
