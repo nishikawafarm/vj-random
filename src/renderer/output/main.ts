@@ -95,6 +95,8 @@ let brightness = 1
 let fitMode: FitMode = 'cover'
 let testPattern = false
 let loadingId: string | null = null
+/** フリーズ中に出し続ける最後のコマ（エフェクト込み）。フリーズ中は 1・2 の描画を止める（R7） */
+let frozenFrame: Target | null = null
 let effectValues = new Array<number>(EFFECT_IDS.length).fill(0)
 let standbyTarget = 0
 let standbyLevel = 0
@@ -119,6 +121,7 @@ function resize(): void {
     fxTargets?.forEach(freeTarget)
     sceneTarget = makeTarget(w, h)
     fxTargets = [makeTarget(w, h), makeTarget(w, h)]
+    frozenFrame = null
   }
 }
 
@@ -285,47 +288,52 @@ function render(now: number): void {
     next?.upload()
   }
 
-  // 1. シーン
-  gl.bindFramebuffer(gl.FRAMEBUFFER, sceneTarget.fb)
-  gl.viewport(0, 0, canvas.width, canvas.height)
-  gl.useProgram(scene.program)
-  bindTex(0, current?.texture ?? null)
-  bindTex(1, next?.texture ?? null)
-  gl.uniform1i(scene.u('uTexA'), 0)
-  gl.uniform1i(scene.u('uTexB'), 1)
-  const [ax, ay] = fitScale(current)
-  const [bx, by] = fitScale(next)
-  gl.uniform2f(scene.u('uScaleA'), ax, ay)
-  gl.uniform2f(scene.u('uScaleB'), bx, by)
-  gl.uniform1i(scene.u('uHasA'), current ? 1 : 0)
-  gl.uniform1i(scene.u('uHasB'), next ? 1 : 0)
-  gl.uniform1f(scene.u('uProgress'), transition ? Math.min(1, progress) : 0)
-  gl.uniform1i(scene.u('uMode'), transition ? TRANSITION_MODE[transition.kind] : 0)
-  gl.uniform2f(scene.u('uDir'), transition?.dir[0] ?? 1, transition?.dir[1] ?? 0)
-  gl.uniform1f(scene.u('uTime'), now / 1000)
-  gl.uniform2f(scene.u('uResolution'), canvas.width, canvas.height)
-  gl.uniform1i(scene.u('uTestPattern'), testPattern ? 1 : 0)
-  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+  // フリーズ中は素材・トランジション・エフェクトの描画を止め、止めた時点のコマを出し続ける。
+  // 明るさ・ブラックアウト・待機画像・出力補正は 3. で効かせる
+  if (!frozen || !frozenFrame) {
+    // 1. シーン
+    gl.bindFramebuffer(gl.FRAMEBUFFER, sceneTarget.fb)
+    gl.viewport(0, 0, canvas.width, canvas.height)
+    gl.useProgram(scene.program)
+    bindTex(0, current?.texture ?? null)
+    bindTex(1, next?.texture ?? null)
+    gl.uniform1i(scene.u('uTexA'), 0)
+    gl.uniform1i(scene.u('uTexB'), 1)
+    const [ax, ay] = fitScale(current)
+    const [bx, by] = fitScale(next)
+    gl.uniform2f(scene.u('uScaleA'), ax, ay)
+    gl.uniform2f(scene.u('uScaleB'), bx, by)
+    gl.uniform1i(scene.u('uHasA'), current ? 1 : 0)
+    gl.uniform1i(scene.u('uHasB'), next ? 1 : 0)
+    gl.uniform1f(scene.u('uProgress'), transition ? Math.min(1, progress) : 0)
+    gl.uniform1i(scene.u('uMode'), transition ? TRANSITION_MODE[transition.kind] : 0)
+    gl.uniform2f(scene.u('uDir'), transition?.dir[0] ?? 1, transition?.dir[1] ?? 0)
+    gl.uniform1f(scene.u('uTime'), now / 1000)
+    gl.uniform2f(scene.u('uResolution'), canvas.width, canvas.height)
+    gl.uniform1i(scene.u('uTestPattern'), testPattern ? 1 : 0)
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
 
-  // 2. エフェクト（テストパターン中はかけない）
-  const out = fxTargets[fxIndex]
-  const prev = fxTargets[1 - fxIndex]
-  gl.bindFramebuffer(gl.FRAMEBUFFER, out.fb)
-  gl.useProgram(effect.program)
-  bindTex(0, sceneTarget.tex)
-  bindTex(1, prev.tex)
-  gl.uniform1i(effect.u('uScene'), 0)
-  gl.uniform1i(effect.u('uPrev'), 1)
-  gl.uniform1fv(effect.u('uFx'), testPattern ? new Float32Array(EFFECT_IDS.length) : new Float32Array(effectValues))
-  gl.uniform1f(effect.u('uTime'), now / 1000)
-  gl.uniform2f(effect.u('uResolution'), canvas.width, canvas.height)
-  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
-  fxIndex = 1 - fxIndex
+    // 2. エフェクト（テストパターン中はかけない）
+    const out = fxTargets[fxIndex]
+    const prev = fxTargets[1 - fxIndex]
+    gl.bindFramebuffer(gl.FRAMEBUFFER, out.fb)
+    gl.useProgram(effect.program)
+    bindTex(0, sceneTarget.tex)
+    bindTex(1, prev.tex)
+    gl.uniform1i(effect.u('uScene'), 0)
+    gl.uniform1i(effect.u('uPrev'), 1)
+    gl.uniform1fv(effect.u('uFx'), testPattern ? new Float32Array(EFFECT_IDS.length) : new Float32Array(effectValues))
+    gl.uniform1f(effect.u('uTime'), now / 1000)
+    gl.uniform2f(effect.u('uResolution'), canvas.width, canvas.height)
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+    fxIndex = 1 - fxIndex
+    frozenFrame = out
+  }
 
   // 3. 仕上げ（画面へ）
   gl.bindFramebuffer(gl.FRAMEBUFFER, null)
   gl.useProgram(final.program)
-  bindTex(0, out.tex)
+  bindTex(0, frozenFrame.tex)
   bindTex(2, standbySlot?.texture ?? null)
   gl.uniform1i(final.u('uImage'), 0)
   gl.uniform1i(final.u('uStandbyTex'), 2)

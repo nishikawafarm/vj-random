@@ -49,7 +49,9 @@ vec4 sampleFit(sampler2D tex, vec2 uv, vec2 scale, bool has) {
   if (!has) return vec4(0.0, 0.0, 0.0, 1.0);
   vec2 u = (uv - 0.5) / scale + 0.5;
   if (u.x < 0.0 || u.x > 1.0 || u.y < 0.0 || u.y > 1.0) return vec4(0.0, 0.0, 0.0, 1.0);
-  return texture(tex, vec2(u.x, 1.0 - u.y));
+  // 透明な部分は黒の上に重ねる（透明な PNG の透明部分が白く出ないように）
+  vec4 c = texture(tex, vec2(u.x, 1.0 - u.y));
+  return vec4(c.rgb * c.a, 1.0);
 }
 
 vec4 testPattern(vec2 uv) {
@@ -198,7 +200,11 @@ void main() {
       vec3 standby = vec3(0.0);
       if (uHasStandby) {
         vec2 u = (uv - 0.5) / uStandbyScale + 0.5;
-        if (u.x >= 0.0 && u.x <= 1.0 && u.y >= 0.0 && u.y <= 1.0) standby = texture(uStandbyTex, vec2(u.x, 1.0 - u.y)).rgb;
+        if (u.x >= 0.0 && u.x <= 1.0 && u.y >= 0.0 && u.y <= 1.0) {
+          // 透明な部分は黒にする（ロゴなど透明な PNG が白く出ないように、R13）
+          vec4 sb = texture(uStandbyTex, vec2(u.x, 1.0 - u.y));
+          standby = sb.rgb * sb.a;
+        }
       }
       col = mix(col, standby, uStandby);
     }
