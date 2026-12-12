@@ -5,21 +5,31 @@
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: vjmedia:; media-src 'self' vjmedia:; script-src 'self'; connect-src 'self' ws:; style-src 'self' 'unsafe-inline'" />
     <title>vj-random 操作画面</title>
     <style>
-      :root { --bg:#0E1014; --panel:#14161B; --line:#23262E; --btn:#1D2027; --text:#E8EAEE; --sub:#9AA0AA; --accent:#3DD9C5; --red:#FF8A8E; }
+      :root { --bg:#0E1014; --panel:#14161B; --line:#23262E; --btn:#1D2027; --text:#E8EAEE; --sub:#9AA0AA; --accent:#3DD9C5; --red:#FF8A8E;
+        --c-color:#4C9BFF; --c-shape:#A78BFA; --c-move:#34D399; --c-light:#FB923C; }
       * { box-sizing: border-box; }
       body { margin:0; background:var(--bg); color:var(--text); font: 13px/1.4 -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; }
-      header { height:52px; display:flex; align-items:center; gap:16px; padding:0 18px; background:var(--panel); border-bottom:1px solid var(--line); }
+      header { height:52px; display:flex; align-items:center; gap:14px; padding:0 18px; background:var(--panel); border-bottom:1px solid var(--line); }
       header .logo { font-weight:700; font-size:16px; } header .logo span { color:var(--accent); }
+      nav { display:flex; background:var(--btn); border-radius:8px; padding:3px; }
+      nav button { border:0; background:transparent; color:var(--sub); padding:6px 14px; border-radius:6px; }
+      nav button.sel { background:#2E323B; color:var(--text); font-weight:600; }
       .grow { flex:1; }
       .status { display:flex; gap:14px; color:var(--sub); }
       .dot { display:inline-block; width:8px; height:8px; border-radius:4px; background:#555; margin-right:6px; }
       .dot.ok { background:#34D399; } .dot.ng { background:#E5484D; }
-      main { display:grid; grid-template-columns:minmax(0,1fr) 400px; gap:16px; padding:16px 18px; }
+      #flashWarning { display:none; background:#5C2A2E; color:#fff; padding:4px 10px; border-radius:6px; font-weight:700; }
+      main { padding:16px 18px; }
+      .tab { display:none; } .tab.sel { display:grid; }
+      .two { grid-template-columns:minmax(0,1fr) 400px; gap:16px; }
       section { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
-      h2 { margin:0 0 10px; font-size:13px; }
-      button, select { font:inherit; color:var(--text); background:var(--btn); border:1px solid #2E323B; border-radius:8px; padding:7px 12px; cursor:pointer; }
+      h2 { margin:0 0 10px; font-size:13px; display:flex; justify-content:space-between; align-items:center; }
+      h2 small { color:var(--sub); font-weight:400; }
+      button, select, input[type=text] { font:inherit; color:var(--text); background:var(--btn); border:1px solid #2E323B; border-radius:8px; padding:7px 12px; }
+      button { cursor:pointer; }
       button.on { background:var(--accent); color:#0E1014; border-color:var(--accent); font-weight:700; }
-      .left { display:flex; flex-direction:column; gap:16px; min-width:0; }
+      .col { display:flex; flex-direction:column; gap:16px; min-width:0; }
+      .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
       .preview-row { display:flex; gap:16px; }
       .preview { flex:1; aspect-ratio:16/9; background:#000; border-radius:8px; overflow:hidden; position:relative; }
       .preview img { width:100%; height:100%; object-fit:contain; display:block; }
@@ -28,90 +38,251 @@
       .side b { color:var(--text); }
       .params { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px 22px; }
       .params label { display:flex; flex-direction:column; gap:4px; }
-      .params .row { display:flex; justify-content:space-between; }
-      .params .row span:last-child { color:var(--sub); }
+      .params .r { display:flex; justify-content:space-between; } .params .r span:last-child { color:var(--sub); }
       input[type=range] { width:100%; accent-color:var(--accent); }
-      .groups { display:flex; flex-wrap:wrap; gap:8px; }
-      .right { display:flex; flex-direction:column; gap:16px; }
+      .chips { display:flex; flex-wrap:wrap; gap:8px; }
       .emergency { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
-      .emergency button { height:70px; font-size:15px; font-weight:700; }
+      .emergency button { height:66px; font-size:15px; font-weight:700; }
       .emergency small { display:block; font-weight:400; color:var(--sub); font-size:11px; }
-      #btnBlackout { background:#2A1416; color:var(--red); border-color:#5C2A2E; }
-      #btnBlackout.on { background:#E5484D; color:#fff; }
+      #btnBlackout { background:#2A1416; color:var(--red); border-color:#5C2A2E; } #btnBlackout.on { background:#E5484D; color:#fff; }
       .bpm { display:flex; align-items:flex-end; justify-content:space-between; }
       .bpm .value { font-size:40px; font-weight:700; line-height:1; }
-      .beats { display:flex; gap:8px; } .beats i { width:16px; height:16px; border-radius:8px; background:#2E323B; display:block; }
-      .beats i.lit { background:var(--accent); }
+      .beats { display:flex; gap:8px; } .beats i { width:16px; height:16px; border-radius:8px; background:#2E323B; display:block; } .beats i.lit { background:var(--accent); }
       .meter { display:flex; align-items:center; gap:8px; margin-top:6px; } .meter span { width:34px; color:var(--sub); }
       .meter div { flex:1; height:8px; background:var(--line); border-radius:4px; overflow:hidden; } .meter div i { display:block; height:100%; width:0; background:var(--accent); }
-      .log { max-height:140px; overflow:auto; color:var(--sub); font-size:12px; }
+      .log { max-height:160px; overflow:auto; color:var(--sub); font-size:12px; }
       .warn { color:#FB923C; }
       .hint { color:#6B717C; font-size:12px; }
+      .media-list { max-height:180px; overflow:auto; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px 16px; }
+      .media-list div { font-size:12px; } .cov { display:flex; gap:1px; height:5px; margin-top:2px; } .cov i { flex:1; background:var(--accent); }
+      /* 効果の選択画面（R14） */
+      .dist { display:flex; height:14px; border-radius:7px; overflow:hidden; background:var(--line); gap:2px; }
+      .cards { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:12px; }
+      .card { background:var(--panel); border:2px solid var(--line); border-radius:10px; overflow:hidden; display:flex; flex-direction:column; cursor:pointer; }
+      .card.sel { border-color:var(--accent); } .card.off { opacity:.45; }
+      .thumb { position:relative; aspect-ratio:16/9; overflow:hidden; background:#000; border-bottom:3px solid var(--cat); }
+      .sample { position:absolute; inset:0; background:linear-gradient(135deg,#1B2A6B 0%,#6B1B5E 55%,#F05A28 100%); }
+      .sample::after { content:""; position:absolute; left:32%; top:18%; width:36%; aspect-ratio:1; border-radius:50%; border:5px solid rgba(255,255,255,.8); }
+      .badge { position:absolute; top:6px; font-size:11px; font-weight:700; padding:2px 6px; border-radius:4px; }
+      .badge.warn { right:6px; background:#FB923C; color:#1A0E04; } .badge.act { left:6px; background:var(--accent); color:#0E1014; }
+      .card .body { padding:10px; display:flex; flex-direction:column; gap:6px; }
+      .card .name { display:flex; justify-content:space-between; align-items:center; font-weight:600; font-size:14px; }
+      .card .desc { color:var(--sub); font-size:12px; min-height:32px; }
+      .rate { display:flex; align-items:center; gap:8px; } .rate div { flex:1; height:6px; background:var(--line); border-radius:3px; overflow:hidden; } .rate div i { display:block; height:100%; }
+      .sw { width:38px; height:22px; border-radius:11px; border:0; padding:2px; display:flex; background:#3A3E48; }
+      .sw span { width:18px; height:18px; border-radius:9px; background:#fff; } .sw.on { background:var(--accent); justify-content:flex-end; }
+      @keyframes hue { to { filter:hue-rotate(360deg); } } @keyframes pulse { 50% { transform:scale(1.15); } }
+      @keyframes blurx { 50% { filter:blur(4px); } } @keyframes spin { to { transform:rotate(360deg); } }
+      @keyframes jit { 0%,100% { transform:translateX(0); } 30% { transform:translateX(-6px); } 60% { transform:translateX(5px); } }
+      @keyframes inv { 0%,45% { filter:none; } 50%,95% { filter:invert(1); } } @keyframes flash { 0%,80% { filter:none; } 90% { filter:brightness(2.2); } }
+      @keyframes slide { 0%,20% { transform:translateX(0); } 60%,100% { transform:translateX(-50%); } } @keyframes fade { 0%,20% { opacity:1; } 60%,100% { opacity:0; } }
+      .fx-hue { animation:hue 4s linear infinite; } .fx-zoom { animation:pulse 1s ease-in-out infinite; } .fx-blur { animation:blurx 2s ease-in-out infinite; }
+      .fx-kaleido { animation:spin 8s linear infinite; } .fx-glitch { animation:jit .6s steps(3) infinite; } .fx-invert { animation:inv 2s infinite; }
+      .fx-strobe { animation:flash 1.5s infinite; } .fx-slide, .fx-wipe { animation:slide 2.4s ease-in-out infinite alternate; } .fx-crossfade, .fx-feedback { animation:fade 2.4s ease-in-out infinite alternate; }
+      .fx-rgb { filter:drop-shadow(5px 0 0 rgba(255,0,80,.8)) drop-shadow(-5px 0 0 rgba(0,220,255,.8)); } .fx-mosaic, .fx-noise { filter:blur(2px) contrast(2.2) saturate(1.6); }
+      /* 出力補正（R17） */
+      .corr { position:relative; aspect-ratio:16/9; background:#000; border-radius:8px; overflow:visible; }
+      .corr img { width:100%; height:100%; object-fit:contain; display:block; border-radius:8px; }
+      .corr svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+      .handle { position:absolute; width:22px; height:22px; margin:-11px 0 0 -11px; border-radius:11px; background:var(--accent); border:3px solid #fff; cursor:grab; touch-action:none; }
+      table { border-collapse:collapse; width:100%; } td, th { border-bottom:1px solid var(--line); padding:5px 6px; text-align:left; font-size:12px; }
+      .learning { outline:2px dashed #FB923C !important; outline-offset:2px; }
+      body.learn [data-target] { outline:1px dashed #6B717C; outline-offset:2px; }
+      .lamp { display:inline-block; width:14px; height:14px; border-radius:7px; background:#2E323B; vertical-align:middle; } .lamp.on { background:#FB923C; }
     </style>
   </head>
   <body>
     <header>
       <div class="logo">VJ<span>RANDOM</span></div>
-      <button id="btnFolder">素材フォルダを選ぶ</button>
-      <span id="folderPath" class="hint">未選択</span>
+      <nav id="tabs">
+        <button data-tab="live" class="sel">本番</button>
+        <button data-tab="fx">効果</button>
+        <button data-tab="corr">出力補正</button>
+        <button data-tab="check">本番前チェック</button>
+        <button data-tab="settings">設定</button>
+      </nav>
+      <span id="flashWarning">点滅の制限を解除中</span>
       <div class="grow"></div>
-      <label>音声入力 <select id="audioDevice"></select></label>
+      <label>プリセット <select id="presetSelect"></select></label>
       <div class="status">
         <span><i id="dotOutput" class="dot"></i>出力 <span id="outputInfo">-</span></span>
         <span><i id="dotAudio" class="dot"></i>音声</span>
+        <span><i id="dotMidi" class="dot"></i>MIDI</span>
+        <span><i id="dotRemote" class="dot"></i>iPad <span id="remoteCount">0</span></span>
       </div>
     </header>
     <main>
-      <div class="left">
-        <section>
-          <div class="preview-row">
-            <div class="preview"><img id="preview" alt="出力プレビュー" /><span class="label">プレビュー（HDMI出力中）</span></div>
-            <div class="side">
-              <div>表示中：<b id="nowName">-</b></div>
-              <div>次の素材：<b id="nextName">-</b></div>
-              <div>素材：<b id="mediaCount">0</b> 件（動画 <span id="videoCount">0</span>）</div>
-              <div id="silence" class="hint"></div>
+      <!-- 本番 -->
+      <div class="tab two sel" id="tab-live">
+        <div class="col">
+          <section>
+            <div class="preview-row">
+              <div class="preview"><img id="preview" alt="出力プレビュー" /><span class="label">プレビュー（HDMI出力中）</span></div>
+              <div class="side">
+                <div>表示中：<b id="nowName">-</b></div>
+                <div>次の素材：<b id="nextName">-</b></div>
+                <div>素材：<b id="mediaCount">0</b> 件（動画 <span id="videoCount">0</span>、待機画像 <span id="standbyCount">0</span>）</div>
+                <div>エフェクト：<b id="activeFx">-</b></div>
+                <div id="silence" class="hint"></div>
+              </div>
             </div>
+          </section>
+          <section><h2>パラメーター <small>MIDIラーン中は、割り当てたい項目をクリック</small></h2><div class="params" id="params"></div></section>
+          <section>
+            <h2>素材グループ（クリックでオン／オフ） <button id="btnFolder">素材フォルダを選ぶ</button></h2>
+            <div class="hint" id="folderPath">未選択</div>
+            <div class="chips" id="groups" style="margin-top:8px"></div>
+            <h2 style="margin-top:12px">動画の再生範囲 <small>濃いほど多く再生した区間</small></h2>
+            <div class="media-list" id="mediaList"></div>
+          </section>
+        </div>
+        <div class="col">
+          <div class="emergency">
+            <button id="btnBlackout" data-target="action:blackout">ブラックアウト<small>キー B</small></button>
+            <button id="btnFreeze" data-target="action:freeze">フリーズ<small>キー F</small></button>
+            <button id="btnNext" data-target="action:next">次へ<small>キー →</small></button>
+            <button id="btnStandby" data-target="action:standby">待機画像<small>キー W</small></button>
           </div>
-        </section>
-        <section>
-          <h2>パラメーター</h2>
-          <div class="params" id="params"></div>
-        </section>
-        <section>
-          <h2>素材グループ（クリックでオン／オフ）</h2>
-          <div class="groups" id="groups"><span class="hint">素材フォルダを選ぶと、サブフォルダがグループとして表示されます</span></div>
-        </section>
+          <section>
+            <div class="bpm">
+              <div><div class="hint">BPM</div><div class="value" id="bpm">120.0</div></div>
+              <div class="beats" id="beats"><i></i><i></i><i></i><i></i></div>
+              <button id="btnTap" data-target="action:tap">タップ<small class="hint"> Space</small></button>
+            </div>
+            <div class="row" style="margin-top:10px">
+              <select id="tempoMode"><option value="auto">自動</option><option value="tap">タップ固定</option><option value="autoWithTap">自動＋タップ補正</option></select>
+              <select id="interval"><option value="4">抽選 4拍ごと</option><option value="8">抽選 8拍ごと</option><option value="16">抽選 16拍ごと</option></select>
+            </div>
+            <div class="meter"><span>入力</span><div><i id="mLevel"></i></div></div>
+            <div class="meter"><span>低音</span><div><i id="mLow"></i></div></div>
+            <div class="meter"><span>中音</span><div><i id="mMid"></i></div></div>
+            <div class="meter"><span>高音</span><div><i id="mHigh"></i></div></div>
+          </section>
+          <button id="btnFxNow" data-target="action:fxNow" class="on" style="height:44px">エフェクトを今すぐ発動（キー E）</button>
+          <section>
+            <h2>プリセット <small>キー 1〜9 で呼び出し</small></h2>
+            <div class="chips" id="presets"></div>
+            <div class="row" style="margin-top:10px"><input type="text" id="presetName" placeholder="名前" style="flex:1" /><button id="btnPresetSave">今の設定を保存</button><button id="btnPresetDelete">選択中を削除</button></div>
+          </section>
+          <section><h2>記録</h2><div class="log" id="log"></div></section>
+        </div>
       </div>
-      <div class="right">
-        <div class="emergency">
-          <button id="btnBlackout">ブラックアウト<small>キー B</small></button>
-          <button id="btnFreeze">フリーズ<small>キー F</small></button>
-          <button id="btnNext">次へ<small>キー →</small></button>
-          <button id="btnTest">テストパターン<small>キー T</small></button>
+
+      <!-- 効果（R4, R14） -->
+      <div class="tab" id="tab-fx" style="grid-template-columns:minmax(0,1fr) 380px; gap:16px">
+        <div class="col">
+          <section>
+            <h2><span><button id="fxTabEffects" class="on">エフェクト</button> <button id="fxTabTransitions">トランジション</button></span><small id="fxOnCount"></small></h2>
+            <div class="dist" id="dist"></div>
+            <div class="chips" id="catChips" style="margin-top:10px"></div>
+          </section>
+          <div class="cards" id="cards"></div>
+          <section><div class="params" id="fxParams"></div></section>
+        </div>
+        <div class="col">
+          <section>
+            <h2>試し見 <small>手元の見本だけで確認（出力には影響しません）</small></h2>
+            <div class="thumb" id="tryThumb" style="border-radius:8px"><div class="sample"></div></div>
+            <div style="margin-top:8px; font-size:18px; font-weight:700" id="tryName"></div>
+            <div class="hint" id="tryDesc"></div>
+            <button id="btnTryOut" class="on" style="width:100%; height:44px; margin-top:10px">出力に出す（次の拍で発動）</button>
+          </section>
+          <section><h2>最近の履歴</h2><div class="log" id="fxHistory"></div></section>
+        </div>
+      </div>
+
+      <!-- 出力補正（R17） -->
+      <div class="tab two" id="tab-corr">
+        <section>
+          <h2>四隅をドラッグして映像の形を合わせる <small>テストパターンを出しながら調整すると合わせやすい</small></h2>
+          <div class="corr" id="corrBox"><img id="corrPreview" alt="" /><svg viewBox="0 0 100 100" preserveAspectRatio="none"><polygon id="corrPoly" fill="none" stroke="#3DD9C5" stroke-width="0.4" /></svg></div>
+        </section>
+        <div class="col">
+          <section>
+            <h2>会場ごとの設定</h2>
+            <div class="row"><select id="corrProfile" style="flex:1"></select><button id="btnCorrDelete">削除</button></div>
+            <div class="row" style="margin-top:8px"><input type="text" id="corrName" placeholder="新しい会場名" style="flex:1" /><button id="btnCorrSaveAs">別名で保存</button></div>
+          </section>
+          <section>
+            <h2>切り詰め</h2>
+            <div class="params" id="cropParams" style="grid-template-columns:1fr 1fr"></div>
+          </section>
+          <section class="row">
+            <button id="btnCorrTest" data-target="action:testPattern">テストパターン（キー T）</button>
+            <button id="btnCorrReset">補正を元に戻す</button>
+            <select id="fitMode"><option value="cover">素材を全面に表示（はみ出しは切る）</option><option value="contain">素材の全体を表示（黒帯）</option></select>
+          </section>
+        </div>
+      </div>
+
+      <!-- 本番前チェック（R18） -->
+      <div class="tab two" id="tab-check">
+        <div class="col">
+          <section>
+            <h2>出力</h2>
+            <div class="row"><button id="btnTest" data-target="action:testPattern">テストパターンを出す（キー T）</button><span id="checkOutput" class="hint"></span></div>
+          </section>
+          <section>
+            <h2>音声入力</h2>
+            <div class="row"><label>入力機器 <select id="audioDevice"></select></label><span>音の立ち上がり <i class="lamp" id="onsetLamp"></i></span></div>
+            <div class="meter"><span>入力</span><div><i id="cLevel"></i></div></div>
+            <div class="meter"><span>低音</span><div><i id="cLow"></i></div></div>
+            <div class="hint" id="checkAudio"></div>
+          </section>
+          <section>
+            <h2>MIDI</h2>
+            <div id="midiDevices" class="hint">接続されている機器はありません</div>
+            <div style="margin-top:6px">最後に受けた操作：<b id="midiLast">-</b></div>
+          </section>
         </div>
         <section>
-          <div class="bpm">
-            <div><div class="hint">BPM</div><div class="value" id="bpm">120.0</div></div>
-            <div class="beats" id="beats"><i></i><i></i><i></i><i></i></div>
-            <button id="btnTap">タップ<small class="hint"> Space</small></button>
-          </div>
-          <div style="margin-top:10px">
-            <select id="tempoMode">
-              <option value="auto">自動</option>
-              <option value="tap">タップ固定</option>
-              <option value="autoWithTap">自動＋タップ補正</option>
-            </select>
-          </div>
-          <div class="meter"><span>入力</span><div><i id="mLevel"></i></div></div>
-          <div class="meter"><span>低音</span><div><i id="mLow"></i></div></div>
-          <div class="meter"><span>中音</span><div><i id="mMid"></i></div></div>
-          <div class="meter"><span>高音</span><div><i id="mHigh"></i></div></div>
+          <h2>読み込めなかった素材</h2>
+          <div class="log" id="failedList" style="max-height:400px"><span class="hint">ありません</span></div>
         </section>
-        <section>
-          <h2>記録</h2>
-          <div class="log" id="log"></div>
-        </section>
+      </div>
+
+      <!-- 設定 -->
+      <div class="tab two" id="tab-settings">
+        <div class="col">
+          <section><h2>詳細なパラメーター</h2><div class="params" id="moreParams"></div></section>
+          <section>
+            <h2>無音時の表示（R13）</h2>
+            <div class="row">
+              <select id="silenceMode"><option value="standby">待機画像を出す（無ければ黒）</option><option value="blackout">ブラックアウト</option><option value="continue">そのまま続ける</option></select>
+              <label>切り替え時間 <select id="silenceFade"><option value="0">すぐ</option><option value="1">1秒</option><option value="2">2秒</option><option value="3">3秒</option><option value="5">5秒</option></select></label>
+            </div>
+            <div class="hint" style="margin-top:6px">待機画像は、素材フォルダの中の「待機画像」フォルダに入れてください（ランダム切り替えには使われません）。</div>
+          </section>
+          <section>
+            <h2>長い動画（R15）</h2>
+            <div class="row"><label><input type="checkbox" id="longBoost" /> 長い動画ほど出やすくする</label><button id="btnResetCounts">再生回数の記録を消す</button></div>
+          </section>
+          <section>
+            <h2>点滅の制限（R11）</h2>
+            <label><input type="checkbox" id="flashLimit" checked /> 明暗の大きな切り替えを1秒に3回までにする（標準）</label>
+            <div class="warn" style="margin-top:6px">光に敏感な人が発作を起こすおそれがあるため、解除はおすすめしません。</div>
+          </section>
+        </div>
+        <div class="col">
+          <section>
+            <h2>MIDI の割り当て（R12）</h2>
+            <div class="row"><select id="midiDevice" style="flex:1"></select><button id="btnLearn">MIDIラーン</button><button id="btnMidiDefault">標準に戻す</button></div>
+            <div class="hint" id="learnHint" style="margin-top:6px">「MIDIラーン」を押し、割り当てたいボタンやスライダーをクリックしてから、コントローラーを動かしてください。</div>
+            <div style="max-height:260px; overflow:auto; margin-top:8px"><table id="midiTable"></table></div>
+          </section>
+          <section>
+            <h2>iPad から操作（R16）</h2>
+            <div class="row" style="align-items:flex-start">
+              <img id="remoteQr" alt="" style="width:140px; height:140px; background:#fff; border-radius:6px" />
+              <div>
+                <div>iPad の Safari で開く：<br /><b id="remoteUrl">-</b></div>
+                <div style="margin-top:6px">接続コード：<b id="remoteCode" style="font-size:22px; letter-spacing:4px">----</b></div>
+                <div class="hint" style="margin-top:6px">Mac と iPad を同じ Wi-Fi（持ち込みのルーター）につないでください。</div>
+              </div>
+            </div>
+            <table id="remoteClients" style="margin-top:8px"></table>
+          </section>
+        </div>
       </div>
     </main>
     <script type="module" src="./control/main.ts"></script>
