@@ -3,7 +3,8 @@ import { app, BrowserWindow, dialog, ipcMain, net, powerSaveBlocker, protocol, s
 import { promises as fs } from 'node:fs'
 import { join, relative, sep, basename, extname } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import type { MediaItem, OutputCommand, OutputEvent, Settings } from '../shared/types'
+import type { ControlState, MediaItem, OutputCommand, OutputEvent, Settings } from '../shared/types'
+import { RemoteServer } from './remote'
 
 const IMAGE_EXT = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif'])
 const VIDEO_EXT = new Set(['.mp4', '.mov', '.m4v', '.webm'])
@@ -11,6 +12,14 @@ const VIDEO_EXT = new Set(['.mp4', '.mov', '.m4v', '.webm'])
 let controlWindow: BrowserWindow | null = null
 let outputWindow: BrowserWindow | null = null
 let mediaRoot: string | null = null
+
+// iPad からの操作（R16）。操作は操作ウィンドウに渡し、判断はそちらで行う
+const remote = new RemoteServer(
+  (command) => controlWindow?.webContents.send('remote:command', command),
+  () => {
+    void remote.info().then((info) => controlWindow?.webContents.send('remote:clients', info))
+  }
+)
 
 // 素材を出力ウィンドウから読むための専用スキーム（動画のシークに対応させる）
 protocol.registerSchemesAsPrivileged([
@@ -129,6 +138,10 @@ function registerIpc(): void {
   ipcMain.on('output:event', (_e, event: OutputEvent) => {
     controlWindow?.webContents.send('output:event', event)
   })
+  ipcMain.handle('remote:info', () => remote.info())
+  ipcMain.handle('remote:disconnect', (_e, id: string) => remote.disconnect(id))
+  ipcMain.on('remote:state', (_e, state: ControlState) => remote.publishState(state))
+  ipcMain.on('remote:preview', (_e, dataUrl: string) => remote.publishPreview(dataUrl))
 }
 
 app.whenReady().then(async () => {
@@ -150,6 +163,11 @@ app.whenReady().then(async () => {
 
   powerSaveBlocker.start('prevent-display-sleep')
   registerIpc()
+  try {
+    await remote.start()
+  } catch (e) {
+    console.error('iPad 用のサーバーを開けませんでした', e)
+  }
   createControlWindow()
   createOutputWindow()
 
@@ -165,3 +183,4 @@ app.whenReady().then(async () => {
 })
 
 app.on('window-all-closed', () => app.quit())
+app.on('before-quit', () => remote.stop())

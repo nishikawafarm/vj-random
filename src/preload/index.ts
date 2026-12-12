@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { OutputCommand, OutputEvent, Settings, VjApi } from '../shared/types'
+import type { ControlState, OutputCommand, OutputEvent, RemoteCommand, RemoteInfo, Settings, VjApi } from '../shared/types'
 
 const api: VjApi = {
   pickMediaFolder: () => ipcRenderer.invoke('media:pick'),
@@ -13,6 +13,16 @@ const api: VjApi = {
   },
   onOutputCommand: (listener) => {
     ipcRenderer.on('output:command', (_e, command: OutputCommand) => listener(command))
+  },
+  remoteInfo: () => ipcRenderer.invoke('remote:info'),
+  disconnectRemote: (id: string) => ipcRenderer.invoke('remote:disconnect', id),
+  publishState: (state: ControlState) => ipcRenderer.send('remote:state', state),
+  publishPreview: (dataUrl: string) => ipcRenderer.send('remote:preview', dataUrl),
+  onRemoteCommand: (listener) => {
+    ipcRenderer.on('remote:command', (_e, command: RemoteCommand) => listener(command))
+  },
+  onRemoteClients: (listener) => {
+    ipcRenderer.on('remote:clients', (_e, info: RemoteInfo) => listener(info))
   }
 }
 

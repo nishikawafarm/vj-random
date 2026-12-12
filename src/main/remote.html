@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>vj-random リモコン</title>
+<style>
+  :root { --bg:#0E1014; --panel:#14161B; --line:#23262E; --btn:#1D2027; --text:#E8EAEE; --sub:#9AA0AA; --accent:#3DD9C5; }
+  * { box-sizing:border-box; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--text); font:15px/1.4 -apple-system, "Hiragino Sans", sans-serif; }
+  header { height:56px; display:flex; align-items:center; gap:12px; padding:0 16px; background:var(--panel); border-bottom:1px solid var(--line); }
+  .conn { padding:6px 12px; border-radius:16px; font-weight:600; background:#2A1416; color:#FF8A8E; }
+  .conn.ok { background:#10291F; color:#34D399; }
+  nav { display:flex; background:var(--btn); border-radius:10px; padding:3px; }
+  nav button { min-width:84px; height:40px; border:0; border-radius:8px; background:transparent; color:var(--sub); font:inherit; }
+  nav button.sel { background:#2E323B; color:var(--text); font-weight:600; }
+  button { font:inherit; color:var(--text); background:var(--btn); border:1px solid #2E323B; border-radius:10px; min-height:44px; }
+  button.on { background:var(--accent); color:#0E1014; border-color:var(--accent); font-weight:700; }
+  main { padding:14px 16px; }
+  .grid { display:grid; grid-template-columns:minmax(0,1fr) 400px; gap:14px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px 14px; }
+  img.preview { width:100%; aspect-ratio:16/9; background:#000; border-radius:10px; display:block; object-fit:contain; }
+  .sliders { display:grid; grid-template-columns:1fr 1fr; gap:8px 20px; margin-top:12px; }
+  .sliders label { display:flex; flex-direction:column; font-size:14px; }
+  .sliders .row { display:flex; justify-content:space-between; } .sliders .row span:last-child { color:var(--sub); }
+  input[type=range] { width:100%; height:36px; accent-color:var(--accent); }
+  .em { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .em button { height:84px; font-size:18px; font-weight:700; }
+  .em small { display:block; font-size:12px; font-weight:400; color:var(--sub); }
+  #blackout { background:#2A1416; color:#FF8A8E; border-color:#5C2A2E; } #blackout.on { background:#E5484D; color:#fff; }
+  #blackout.holding { outline:3px solid #FF8A8E; }
+  .bpm { display:flex; align-items:flex-end; justify-content:space-between; }
+  .bpm b { font-size:40px; line-height:1; }
+  .dots { display:flex; gap:8px; } .dots i { width:20px; height:20px; border-radius:10px; background:#2E323B; display:block; } .dots i.lit { background:var(--accent); }
+  #tap { width:100%; height:72px; font-size:20px; font-weight:700; margin-top:10px; }
+  .seg { display:flex; gap:4px; margin-top:10px; } .seg button { flex:1; height:40px; font-size:13px; }
+  .chips { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+  .chips button { height:44px; font-size:14px; }
+  .fx { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px; }
+  .fx .c { background:var(--panel); border:2px solid var(--line); border-radius:12px; padding:10px; display:flex; flex-direction:column; gap:8px; }
+  .fx .c.active { border-color:var(--accent); }
+  .fx .c.off { opacity:.45; }
+  .fx .name { font-weight:700; } .fx .desc { font-size:12px; color:var(--sub); min-height:34px; }
+  .hint { color:var(--sub); font-size:13px; }
+  #login { max-width:420px; margin:80px auto; text-align:center; }
+  #login input { font-size:32px; width:200px; text-align:center; letter-spacing:12px; padding:10px; border-radius:10px; border:1px solid #2E323B; background:var(--btn); color:var(--text); }
+  .hidden { display:none !important; }
+  h3 { margin:14px 0 8px; font-size:14px; color:var(--sub); font-weight:500; }
+</style>
+</head>
+<body>
+<header>
+  <span id="conn" class="conn">未接続</span>
+  <nav>
+    <button data-tab="live" class="sel">本番</button>
+    <button data-tab="fx">効果</button>
+  </nav>
+  <div style="flex:1"></div>
+  <span class="hint" id="preset"></span>
+</header>
+
+<div id="login">
+  <p>Mac の操作画面に表示されている<br>4桁のコードを入力してください</p>
+  <input id="code" inputmode="numeric" maxlength="4" autocomplete="off">
+  <p><button id="join" style="width:200px">接続する</button></p>
+  <p class="hint" id="loginMsg"></p>
+</div>
+
+<main id="app" class="hidden">
+  <section id="tab-live" class="grid">
+    <div>
+      <img id="preview" class="preview" alt="">
+      <div class="card sliders" id="sliders"></div>
+      <h3>プリセット</h3>
+      <div class="chips" id="presets"></div>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:12px">
+      <div class="em">
+        <button id="blackout">ブラックアウト<small>0.5秒長押し</small></button>
+        <button id="freeze">フリーズ</button>
+        <button id="next">次へ</button>
+        <button id="standby">待機画像</button>
+      </div>
+      <div class="card">
+        <div class="bpm"><div><div class="hint">BPM</div><b id="bpm">-</b></div><div class="dots" id="dots"><i></i><i></i><i></i><i></i></div></div>
+        <button id="tap">タップテンポ</button>
+        <div class="seg" id="tempo">
+          <button data-mode="auto">自動</button><button data-mode="tap">タップ固定</button><button data-mode="autoWithTap">自動＋タップ補正</button>
+        </div>
+      </div>
+      <button id="fxNow" class="on" style="height:56px; font-size:16px">エフェクトを今すぐ発動</button>
+      <div><div class="hint" style="margin-bottom:6px">素材グループ（タップでオン／オフ）</div><div class="chips" id="groups"></div></div>
+    </div>
+  </section>
+  <section id="tab-fx" class="hidden">
+    <h3>エフェクト（タップで今すぐ発動／右上のボタンでオン・オフ）</h3>
+    <div class="fx" id="effects"></div>
+    <h3>トランジション（タップでオン／オフ）</h3>
+    <div class="chips" id="transitions"></div>
+  </section>
+</main>
+
+<script>
+const EFFECTS = [
+  ['rgb','RGBずらし','赤・緑・青をずらして輪郭をにじませる'], ['glitch','グリッチ','ブロック状のずれとノイズを入れる'],
+  ['invert','色反転','色を反転させる。点滅を伴う'], ['hue','色相回転','色味をゆっくり回していく'],
+  ['mosaic','モザイク','粗いドットのように崩す'], ['kaleido','万華鏡','鏡像で分割して回転させる'],
+  ['zoom','ズーム脈動','拍に合わせて拡大・縮小する'], ['blur','ぼかし','高音に合わせて画面をぼかす'],
+  ['feedback','フィードバック','前の画面を残像として重ねる'], ['strobe','ストロボ','白く光らせる。1秒3回までに制限']
+];
+const TRANSITIONS = [['cut','カット'],['crossfade','クロスフェード'],['wipe','ワイプ'],['zoom','ズーム'],['noise','ノイズディゾルブ'],['glitch','グリッチ'],['slide','スライド']];
+const SLIDERS = [
+  ['chaos','カオス度',0,100,1,'%'], ['switchProbability','切り替え確率',0,100,1,'%'],
+  ['effectProbability','エフェクト発動確率',0,100,1,'%'], ['effectReactivity','エフェクトの強さ',0,100,1,'%'],
+  ['transitionMaxBeats','トランジションの長さ',0.5,4,0.5,'拍'], ['brightness','出力の明るさ',0,100,1,'%']
+];
+const $ = (id) => document.getElementById(id);
+let ws = null, state = null, code = '', retry = 0, dragging = null, lastListKey = '';
+
+function store(key, value) { try { if (value === undefined) return sessionStorage.getItem(key); sessionStorage.setItem(key, value); } catch (e) { return null; } }
+function send(command) { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'command', command })); }
+const action = (a) => send({ type: 'action', action: a });
+
+function connect() {
+  ws = new WebSocket(`ws://${location.host}/ws`);
+  ws.onopen = () => { retry = 0; if (code) ws.send(JSON.stringify({ type: 'auth', code })); };
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    if (m.type === 'authed') { store('code', code); $('login').classList.add('hidden'); $('app').classList.remove('hidden'); setConn(true); }
+    else if (m.type === 'authFailed') { $('loginMsg').textContent = 'コードが違います'; $('login').classList.remove('hidden'); $('app').classList.add('hidden'); }
+    else if (m.type === 'state') { state = m.state; render(); }
+    else if (m.type === 'preview') $('preview').src = m.dataUrl;
+  };
+  ws.onclose = () => { setConn(false); setTimeout(connect, Math.min(5000, 500 * 2 ** retry++)); };
+}
+function setConn(ok) { $('conn').textContent = ok ? 'Macに接続中' : '再接続中…'; $('conn').className = 'conn' + (ok ? ' ok' : ''); }
+
+function el(tag, attrs, text) { const e = document.createElement(tag); Object.assign(e, attrs || {}); if (text) e.textContent = text; return e; }
+
+function buildSliders() {
+  const box = $('sliders');
+  for (const [key, label, min, max, step, unit] of SLIDERS) {
+    const l = el('label'); const row = el('span', { className: 'row' });
+    const v = el('span'); row.append(el('span', {}, label), v);
+    const input = el('input', { type: 'range', min, max, step });
+    input.dataset.key = key; input.dataset.unit = unit;
+    input.addEventListener('pointerdown', () => dragging = key);
+    input.addEventListener('pointerup', () => dragging = null);
+    input.addEventListener('input', () => { v.textContent = input.value + unit; send({ type: 'param', key, value: Number(input.value) }); });
+    l.append(row, input); box.append(l);
+  }
+}
+
+function render() {
+  if (!state) return;
+  const p = state.params;
+  $('bpm').textContent = state.bpm.toFixed(1);
+  [...$('dots').children].forEach((d, i) => d.classList.toggle('lit', i === ((state.beat % 4) + 4) % 4));
+  $('blackout').classList.toggle('on', state.blackout);
+  $('freeze').classList.toggle('on', state.frozen);
+  $('standby').classList.toggle('on', state.standby);
+  $('preset').textContent = state.presets[state.activePreset] ? 'プリセット：' + state.presets[state.activePreset] : '';
+  for (const b of $('tempo').children) b.classList.toggle('on', b.dataset.mode === p.tempoMode);
+  for (const input of $('sliders').querySelectorAll('input')) {
+    if (dragging === input.dataset.key) continue;
+    input.value = p[input.dataset.key];
+    input.parentElement.querySelector('.row span:last-child').textContent = p[input.dataset.key] + input.dataset.unit;
+  }
+  // ボタン類は中身が変わったときだけ作り直す（拍ごとに作り直すとタップを取りこぼすため）
+  const key = JSON.stringify([state.groups, state.presets, state.activePreset, p.effects, p.transitions, state.activeEffects]);
+  if (key === lastListKey) return;
+  lastListKey = key;
+  const groups = $('groups'); groups.innerHTML = '';
+  state.groups.forEach((g, i) => { const b = el('button', { className: g.enabled ? 'on' : '' }, g.name); b.onclick = () => action('group:' + i); groups.append(b); });
+  const presets = $('presets'); presets.innerHTML = '';
+  state.presets.forEach((name, i) => { const b = el('button', { className: i === state.activePreset ? 'on' : '' }, name); b.onclick = () => action('preset:' + i); presets.append(b); });
+  const fx = $('effects'); fx.innerHTML = '';
+  for (const [id, name, desc] of EFFECTS) {
+    const s = p.effects[id]; const active = state.activeEffects.includes(id);
+    const c = el('div', { className: 'c' + (active ? ' active' : '') + (s.enabled ? '' : ' off') });
+    const top = el('div', { style: 'display:flex; justify-content:space-between; align-items:center' });
+    const toggle = el('button', { className: s.enabled ? 'on' : '', style: 'min-height:32px; padding:0 10px; font-size:12px' }, s.enabled ? 'オン' : 'オフ');
+    toggle.onclick = (e) => { e.stopPropagation(); action('fxToggle:' + id); };
+    top.append(el('span', { className: 'name' }, name), toggle);
+    c.append(top, el('div', { className: 'desc' }, desc), el('div', { className: 'hint' }, active ? '動作中' : 'タップで発動'));
+    c.onclick = () => action('fx:' + id);
+    fx.append(c);
+  }
+  const tr = $('transitions'); tr.innerHTML = '';
+  for (const [id, name] of TRANSITIONS) { const b = el('button', { className: p.transitions[id].enabled ? 'on' : '' }, name); b.onclick = () => action('trToggle:' + id); tr.append(b); }
+}
+
+// タップテンポ：間隔は iPad 側で測ってから送る（通信の揺れで BPM がずれないように）
+const taps = [];
+$('tap').addEventListener('pointerdown', () => {
+  const now = performance.now();
+  if (taps.length && now - taps[taps.length - 1] > 2000) taps.length = 0;
+  taps.push(now); if (taps.length > 8) taps.shift();
+  action('tapAlign');
+  if (taps.length >= 4) {
+    const iv = taps.slice(1).map((t, i) => t - taps[i]).sort((a, b) => a - b);
+    send({ type: 'setBpm', bpm: Math.round(60000 / iv[Math.floor(iv.length / 2)] * 10) / 10 });
+  }
+});
+
+// ブラックアウト：発動は 0.5 秒長押し、解除はタップ
+let holdTimer = null;
+$('blackout').addEventListener('pointerdown', () => {
+  if (state && state.blackout) { action('blackout'); return; }
+  $('blackout').classList.add('holding');
+  holdTimer = setTimeout(() => { holdTimer = null; $('blackout').classList.remove('holding'); action('blackout'); }, 500);
+});
+const cancelHold = () => { if (holdTimer) clearTimeout(holdTimer); holdTimer = null; $('blackout').classList.remove('holding'); };
+$('blackout').addEventListener('pointerup', cancelHold);
+$('blackout').addEventListener('pointerleave', cancelHold);
+$('freeze').onclick = () => action('freeze');
+$('next').onclick = () => action('next');
+$('standby').onclick = () => action('standby');
+$('fxNow').onclick = () => action('fxNow');
+for (const b of $('tempo').children) b.onclick = () => action('tempo:' + b.dataset.mode);
+for (const b of document.querySelectorAll('nav button')) b.onclick = () => {
+  for (const x of document.querySelectorAll('nav button')) x.classList.toggle('sel', x === b);
+  $('tab-live').classList.toggle('hidden', b.dataset.tab !== 'live');
+  $('tab-fx').classList.toggle('hidden', b.dataset.tab !== 'fx');
+};
+$('join').onclick = () => { code = $('code').value.trim(); if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'auth', code })); };
+document.addEventListener('gesturestart', (e) => e.preventDefault());
+
+buildSliders();
+code = store('code') || '';
+connect();
+</script>
+</body>
+</html>
