@@ -125,11 +125,11 @@ function resize(): void {
   }
 }
 
-function fitScale(slot: MediaSlot | null): [number, number] {
+function fitScale(slot: MediaSlot | null, mode: FitMode = fitMode): [number, number] {
   if (!slot) return [1, 1]
   const ca = canvas.width / canvas.height
   const ma = slot.width / slot.height
-  if (fitMode === 'cover') return ma > ca ? [ma / ca, 1] : [1, ca / ma]
+  if (mode === 'cover') return ma > ca ? [ma / ca, 1] : [1, ca / ma]
   return ma > ca ? [1, ca / ma] : [ma / ca, 1]
 }
 
@@ -343,7 +343,8 @@ function render(now: number): void {
   gl.uniform1f(final.u('uBrightness'), brightness)
   gl.uniform1f(final.u('uStandby'), testPattern ? 0 : standbyLevel)
   gl.uniform1i(final.u('uHasStandby'), standbySlot ? 1 : 0)
-  const [sx, sy] = fitScale(standbySlot)
+  // 待機画像（ロゴ・告知）は端が切れないよう、設定にかかわらず全体を表示する（R13）
+  const [sx, sy] = fitScale(standbySlot, 'contain')
   gl.uniform2f(final.u('uStandbyScale'), sx, sy)
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
 
