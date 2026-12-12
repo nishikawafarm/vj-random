@@ -110,16 +110,25 @@ void main() {
   outColor = vec4(color.rgb, 1.0);
 }`
 
-/** エフェクト：uFx の順番は EFFECT_IDS と同じ（rgb, glitch, invert, hue, mosaic, kaleido, zoom, blur, feedback, strobe, infzoom） */
+/** エフェクト：uFx の順番は EFFECT_IDS と同じ（rgb, glitch, invert, hue, mosaic, kaleido, zoom, blur, feedback, strobe, infzoom, shake, rotate, tile, poster, neon, glow） */
 export const EFFECT_SHADER = `${COMMON}
 uniform sampler2D uScene;
 uniform sampler2D uPrev;
-uniform float uFx[11];
+uniform float uFx[17];
 
 vec3 hueRotate(vec3 c, float a) {
   const vec3 k = vec3(0.57735);
   float ca = cos(a);
   return c * ca + cross(k, c) * sin(a) + k * dot(k, c) * (1.0 - ca);
+}
+
+// 画面の外を指したら鏡のように折り返す（揺れ・回転で端が伸びないように）
+vec2 mirror(vec2 u) {
+  return 1.0 - abs(1.0 - mod(u, 2.0));
+}
+
+float luma(vec3 c) {
+  return dot(c, vec3(0.299, 0.587, 0.114));
 }
 
 void main() {
@@ -137,6 +146,21 @@ void main() {
     vec2 z = c * pow(LEVEL, n) + 0.5;
     uv = mix(uv, z, uFx[10]);
   }
+  // 揺れ：1秒に12回、上下左右にずらす
+  if (uFx[11] > 0.0) {
+    float t = floor(uTime * 12.0);
+    uv += (vec2(hash(vec2(t, 1.0)), hash(vec2(t, 2.0))) - 0.5) * 0.08 * uFx[11];
+  }
+  // 回転：縦横比を保ったまま中心で回す
+  if (uFx[12] > 0.0) {
+    float a = uTime * 0.6;
+    vec2 c = (uv - 0.5) * vec2(aspect, 1.0);
+    c = mat2(cos(a), sin(a), -sin(a), cos(a)) * c;
+    uv = mix(uv, c / vec2(aspect, 1.0) + 0.5, uFx[12]);
+  }
+  // タイル分割：弱いときは 2×2、強いときは 3×3
+  if (uFx[13] > 0.05) uv = fract(uv * (uFx[13] > 0.6 ? 3.0 : 2.0));
+  uv = mirror(uv);
   if (uFx[5] > 0.0) {
     vec2 c = (uv - 0.5) * vec2(aspect, 1.0);
     float r = length(c);
@@ -177,7 +201,31 @@ void main() {
     col.b = texture(uScene, uv - vec2(split, 0.0)).b;
   }
 
+  // 光の効果（輪郭ネオン・グロー）。周りの色を見るので、座標を決めたあとで行う
+  if (uFx[15] > 0.0) {
+    vec2 px = 1.5 / uResolution;
+    float gx = luma(texture(uScene, uv + vec2(px.x, 0.0)).rgb) - luma(texture(uScene, uv - vec2(px.x, 0.0)).rgb);
+    float gy = luma(texture(uScene, uv + vec2(0.0, px.y)).rgb) - luma(texture(uScene, uv - vec2(0.0, px.y)).rgb);
+    float edge = clamp(length(vec2(gx, gy)) * 6.0, 0.0, 1.0);
+    vec3 neon = hueRotate(vec3(1.0, 0.15, 0.8), uTime * 0.8 + uv.y * 2.0);
+    // 元の映像を薄く残して、急に真っ暗にならないようにする
+    col = mix(col, col * 0.3 + neon * edge * 1.6, uFx[15]);
+  }
+  if (uFx[16] > 0.0) {
+    vec3 bloom = vec3(0.0);
+    for (int i = 0; i < 12; i++) {
+      float a = float(i) * 0.5236;
+      vec2 o = vec2(cos(a), sin(a)) * (0.012 + 0.012 * float(i % 3)) / vec2(aspect, 1.0);
+      bloom += max(texture(uScene, uv + o).rgb - 0.55, 0.0);
+    }
+    col += bloom / 12.0 * 2.5 * uFx[16];
+  }
+
   // 色の効果
+  if (uFx[14] > 0.0) {
+    float levels = mix(12.0, 3.0, uFx[14]);
+    col = floor(col * levels + 0.5) / levels;
+  }
   if (uFx[3] > 0.0) col = hueRotate(col, uTime * 1.5 * uFx[3] + uFx[3] * 2.0);
   if (uFx[2] > 0.5) col = 1.0 - col;
   if (uFx[8] > 0.0) col = max(col, texture(uPrev, vUv).rgb * 0.85 * uFx[8]);

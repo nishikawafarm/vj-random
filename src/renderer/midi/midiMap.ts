@@ -81,7 +81,8 @@ export function apcMiniDefaultBindings(): MidiBinding[] {
     b.push({ kind: 'note', channel: 0, number: APC.padNote(row, col), target })
   }
   ;['action:blackout', 'action:freeze', 'action:next', 'action:standby', 'action:tap', 'action:fxNow'].forEach((t, i) => pad(0, i, t))
-  EFFECT_IDS.forEach((id, i) => pad(1 + Math.floor(i / 8), i % 8, `fx:${id}`))
+  // エフェクトは 2〜3 段目の 16 個に入れ、17 個目は 4 段目（トランジション 7 種）の空いている 8 番目に置く
+  EFFECT_IDS.forEach((id, i) => (i < 16 ? pad(1 + Math.floor(i / 8), i % 8, `fx:${id}`) : pad(3, 7, `fx:${id}`)))
   TRANSITION_IDS.forEach((id, i) => pad(3, i, `tr:${id}`))
   for (let i = 0; i < 16; i++) pad(4 + Math.floor(i / 8), i % 8, `group:${i}`)
   for (let i = 0; i < 16; i++) pad(6 + Math.floor(i / 8), i % 8, `preset:${i}`)

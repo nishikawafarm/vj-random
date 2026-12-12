@@ -119,6 +119,8 @@ describe('MIDI（R12）', () => {
     expect(findBinding(b, { kind: 'note', channel: 0, number: 48, value: 127 })?.target).toBe('fx:rgb')
     // 11 番目のエフェクト（無限ズーム）は 3 段目の 3 番目のパッド
     expect(findBinding(b, { kind: 'note', channel: 0, number: 42, value: 127 })?.target).toBe('fx:infzoom')
+    // 17 番目のエフェクト（グロー）は 4 段目の 8 番目のパッド
+    expect(findBinding(b, { kind: 'note', channel: 0, number: 39, value: 127 })?.target).toBe('fx:glow')
     expect(findBinding(b, { kind: 'cc', channel: 0, number: 56, value: 0 })?.target).toBe('param:brightness')
     expect(findBinding(b, { kind: 'note', channel: 0, number: 112, value: 127 })?.target).toBe('interval:4')
   })

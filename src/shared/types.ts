@@ -24,7 +24,7 @@ export const TRANSITION_IDS = ['cut', 'crossfade', 'wipe', 'zoom', 'noise', 'gli
 export type TransitionKind = (typeof TRANSITION_IDS)[number]
 
 /** エフェクト（R4）。順番は出力シェーダーの uFx 配列と対応する */
-export const EFFECT_IDS = ['rgb', 'glitch', 'invert', 'hue', 'mosaic', 'kaleido', 'zoom', 'blur', 'feedback', 'strobe', 'infzoom'] as const
+export const EFFECT_IDS = ['rgb', 'glitch', 'invert', 'hue', 'mosaic', 'kaleido', 'zoom', 'blur', 'feedback', 'strobe', 'infzoom', 'shake', 'rotate', 'tile', 'poster', 'neon', 'glow'] as const
 export type EffectId = (typeof EFFECT_IDS)[number]
 
 export type EffectCategory = 'color' | 'shape' | 'move' | 'light'
@@ -52,7 +52,13 @@ export const EFFECTS: Record<EffectId, EffectInfo> = {
   blur: { id: 'blur', name: 'ぼかし', description: '高音に合わせて画面をぼかす', category: 'move', band: 'high', flashing: false },
   feedback: { id: 'feedback', name: 'フィードバック', description: '前の画面を残像として重ねる', category: 'move', band: 'all', flashing: false },
   strobe: { id: 'strobe', name: 'ストロボ', description: '白く光らせる。1秒3回までに制限', category: 'light', band: 'low', flashing: true },
-  infzoom: { id: 'infzoom', name: '無限ズーム', description: '入れ子になった画面の奥へズームし続ける', category: 'move', band: 'low', flashing: false }
+  infzoom: { id: 'infzoom', name: '無限ズーム', description: '入れ子になった画面の奥へズームし続ける', category: 'move', band: 'low', flashing: false },
+  shake: { id: 'shake', name: '揺れ', description: '低音に合わせて画面をガクガク揺らす', category: 'move', band: 'low', flashing: false },
+  rotate: { id: 'rotate', name: '回転', description: '画面全体をゆっくり回す', category: 'move', band: 'all', flashing: false },
+  tile: { id: 'tile', name: 'タイル分割', description: '画面を分けて同じ映像を並べる', category: 'shape', band: 'mid', flashing: false },
+  poster: { id: 'poster', name: 'ポスター調', description: '色の段階を減らしてイラストのようにする', category: 'color', band: 'mid', flashing: false },
+  neon: { id: 'neon', name: '輪郭ネオン', description: '輪郭を色の変わる光る線にする', category: 'light', band: 'high', flashing: false },
+  glow: { id: 'glow', name: 'グロー', description: '明るいところを光でにじませる', category: 'light', band: 'all', flashing: false }
 }
 
 export const TRANSITION_NAMES: Record<TransitionKind, string> = {
@@ -202,7 +208,13 @@ export const DEFAULT_PARAMS: Params = {
     blur: { enabled: true, weight: 30 },
     feedback: { enabled: true, weight: 50 },
     strobe: { enabled: false, weight: 50 },
-    infzoom: { enabled: true, weight: 40 }
+    infzoom: { enabled: true, weight: 40 },
+    shake: { enabled: true, weight: 40 },
+    rotate: { enabled: true, weight: 30 },
+    tile: { enabled: true, weight: 30 },
+    poster: { enabled: true, weight: 30 },
+    neon: { enabled: true, weight: 30 },
+    glow: { enabled: true, weight: 40 }
   },
   flashLimitEnabled: true,
   brightness: 100,
