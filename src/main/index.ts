@@ -90,7 +90,15 @@ async function scanFolder(root: string): Promise<MediaItem[]> {
   mediaRoot = root
   const items: MediaItem[] = []
   async function walk(dir: string): Promise<void> {
-    const entries = await fs.readdir(dir, { withFileTypes: true })
+    let entries: import('node:fs').Dirent[]
+    try {
+      entries = await fs.readdir(dir, { withFileTypes: true })
+    } catch (e) {
+      // 選んだフォルダ自体が読めないときだけ失敗にする。中の読めないフォルダ（macOS の保護された場所など）は飛ばす
+      if (dir === root) throw e
+      console.warn(`読めないフォルダを飛ばしました：${dir}`)
+      return
+    }
     for (const entry of entries) {
       if (entry.name.startsWith('.')) continue
       const full = join(dir, entry.name)

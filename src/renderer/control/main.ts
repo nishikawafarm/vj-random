@@ -928,9 +928,12 @@ function wire(): void {
   for (const b of $('tabs').children) (b as HTMLElement).onclick = () => selectTab((b as HTMLElement).dataset.tab ?? 'live')
   $('btnFolder').onclick = async () => {
     const folder = await window.vj.pickMediaFolder()
-    if (folder) {
+    if (!folder) return
+    try {
       await loadFolder(folder)
       saveSoon()
+    } catch (e) {
+      log(`素材フォルダを読み込めませんでした：${e instanceof Error ? e.message : String(e)}`, true)
     }
   }
   $('btnBlackout').onclick = () => runTarget('action:blackout')
