@@ -66,12 +66,16 @@ function createOutputWindow(): void {
   const external = screen.getAllDisplays().find((d) => d.id !== primary.id)
   const bounds = external?.bounds ?? { x: primary.bounds.x + 80, y: primary.bounds.y + 80, width: 960, height: 540 }
 
-  outputWindow = new BrowserWindow({
+  const win = new BrowserWindow({
     ...bounds,
     title: 'vj-random 出力',
     backgroundColor: '#000000',
+    show: false,
     frame: !external,
-    fullscreen: Boolean(external),
+    hasShadow: !external,
+    // macOS の「フルスクリーン」（専用の操作スペースを作る方式）は使わない。
+    // 起動時に外部ディスプレイへ切り替わらないことがあったため、その画面いっぱいに枠なしで置く（下の setSimpleFullScreen）
+    fullscreenable: false,
     autoHideMenuBar: true,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
@@ -79,11 +83,34 @@ function createOutputWindow(): void {
       backgroundThrottling: false
     }
   })
-  if (external) outputWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
-  load(outputWindow, 'output')
-  outputWindow.on('closed', () => {
-    outputWindow = null
+  outputWindow = win
+  if (external) {
+    if (process.platform === 'darwin') win.setSimpleFullScreen(true)
+    else win.setFullScreen(true)
+    // 外部ディスプレイではほかのウィンドウや通知を上に出さない（R10）
+    win.setAlwaysOnTop(true, 'screen-saver')
+  }
+  // 操作ウィンドウからキーボードの入力先を奪わないように、選択しないまま表示する
+  win.showInactive()
+  load(win, 'output')
+  win.on('closed', () => {
+    // 開き直したあとに古いウィンドウが閉じた場合、新しいウィンドウの参照を消さない
+    if (outputWindow === win) outputWindow = null
   })
+}
+
+/** ディスプレイの抜き挿しで出力ウィンドウを開き直す。抜き挿しの直後は通知が続けて来るため、落ち着いてから1回だけ行う */
+let displayTimer: ReturnType<typeof setTimeout> | null = null
+function onDisplaysChanged(): void {
+  if (displayTimer) clearTimeout(displayTimer)
+  displayTimer = setTimeout(() => {
+    displayTimer = null
+    const old = outputWindow
+    outputWindow = null
+    // close() は閉じ終わるまで時間がかかり、その間に古いウィンドウがプレビューを送り続けるため、すぐに破棄する
+    old?.destroy()
+    createOutputWindow()
+  }, 500)
 }
 
 async function scanFolder(root: string): Promise<MediaItem[]> {
@@ -185,14 +212,8 @@ app.whenReady().then(async () => {
   createOutputWindow()
 
   // 本番中に HDMI を挿し直したときは出力ウィンドウを開き直す
-  screen.on('display-added', () => {
-    outputWindow?.close()
-    createOutputWindow()
-  })
-  screen.on('display-removed', () => {
-    outputWindow?.close()
-    createOutputWindow()
-  })
+  screen.on('display-added', onDisplaysChanged)
+  screen.on('display-removed', onDisplaysChanged)
 })
 
 app.on('window-all-closed', () => app.quit())
