@@ -139,7 +139,7 @@ describe('MIDI（R12）', () => {
   it('ランプ：ブラックアウト中は赤で点滅', () => {
     const state: ControlState = {
       bpm: 120, beat: 1, blackout: true, frozen: false, standby: false, silent: false, testPattern: false,
-      params: mergeParams(null), presets: ['A'], activePreset: 0, groups: [], activeEffects: [], nowName: '', nextName: ''
+      params: mergeParams(null), presets: ['A'], activePreset: 0, groups: [], activeEffects: [], overlay: false, nowName: '', nextName: ''
     }
     const leds = apcMiniLeds(state, apcMiniDefaultBindings())
     expect(leds.get(56)).toEqual({ channel: 14, velocity: 5 })

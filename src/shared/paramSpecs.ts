@@ -24,7 +24,11 @@ export const PARAM_SPECS: ParamSpec[] = [
   { key: 'gainDb', label: '入力ゲイン', min: -20, max: 20, step: 1, unit: 'dB' },
   { key: 'noiseGateDb', label: 'ノイズゲート', min: -80, max: -20, step: 1, unit: 'dB' },
   { key: 'silenceSeconds', label: '無音と判定する時間', min: 2, max: 30, step: 1, unit: '秒' },
-  { key: 'segmentSeconds', label: '動画の区間の長さ', min: 10, max: 120, step: 10, unit: '秒' }
+  { key: 'segmentSeconds', label: '動画の区間の長さ', min: 10, max: 120, step: 10, unit: '秒' },
+  { key: 'overlayProbability', label: 'ロゴ・文字を出す確率', min: 0, max: 100, step: 1, unit: '%' },
+  { key: 'overlayDurationBeats', label: 'ロゴ・文字を出す長さ', min: 2, max: 32, step: 2, unit: '拍' },
+  { key: 'overlaySize', label: 'ロゴ・文字の大きさ', min: 5, max: 80, step: 1, unit: '%' },
+  { key: 'overlayOpacity', label: 'ロゴ・文字の不透明度', min: 0, max: 100, step: 1, unit: '%' }
 ]
 
 export const specOf = (key: string): ParamSpec | undefined => PARAM_SPECS.find((s) => s.key === key)

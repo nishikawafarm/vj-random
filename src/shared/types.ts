@@ -19,6 +19,8 @@ export interface MediaItem {
 
 /** 待機画像を入れるサブフォルダ名（ランダム切り替えの対象から外す、R13） */
 export const STANDBY_GROUP = '待機画像'
+/** ロゴ・文字の重ね表示（R22）に使う画像を入れるフォルダ。ランダム切り替えには使わない */
+export const LOGO_GROUP = 'ロゴ'
 
 export const TRANSITION_IDS = ['cut', 'crossfade', 'wipe', 'zoom', 'noise', 'glitch', 'slide'] as const
 export type TransitionKind = (typeof TRANSITION_IDS)[number]
@@ -72,6 +74,49 @@ export const TRANSITION_NAMES: Record<TransitionKind, string> = {
 }
 
 export type FitMode = 'cover' | 'contain'
+
+/** ロゴ・文字を置く位置（R22） */
+export type OverlayPosition = 'center' | 'top' | 'bottom' | 'topLeft' | 'topRight' | 'bottomLeft' | 'bottomRight'
+
+export const OVERLAY_POSITION_NAMES: Record<OverlayPosition, string> = {
+  center: '中央',
+  top: '上',
+  bottom: '下',
+  topLeft: '左上',
+  topRight: '右上',
+  bottomLeft: '左下',
+  bottomRight: '右下'
+}
+
+/** 重ねる文字（DJ ネームなど、R22） */
+export interface OverlayText {
+  text: string
+  /** フォントの種類（OVERLAY_FONTS のキー） */
+  font: string
+  /** 色（#rrggbb） */
+  color: string
+}
+
+/** 文字に使えるフォント（Mac に最初から入っているもの） */
+export const OVERLAY_FONTS: Record<string, { name: string; css: string }> = {
+  gothic: { name: 'ゴシック（太）', css: '800 200px "Hiragino Sans", "ヒラギノ角ゴシック", sans-serif' },
+  mincho: { name: '明朝', css: '600 200px "Hiragino Mincho ProN", "ヒラギノ明朝 ProN", serif' },
+  futura: { name: 'Futura', css: 'bold 200px Futura, "Avenir Next", sans-serif' },
+  avenir: { name: 'Avenir Next（太）', css: '800 200px "Avenir Next", "Helvetica Neue", sans-serif' },
+  impact: { name: 'Impact', css: '200px Impact, "Arial Black", sans-serif' }
+}
+
+/** 重ねる中身（R22） */
+export type OverlayContent = { kind: 'image'; item: MediaItem } | { kind: 'text'; text: OverlayText }
+
+/** ロゴ・文字の置き方（R22） */
+export interface OverlayLayout {
+  position: OverlayPosition
+  /** 大きさ（画面の高さに対する %） */
+  size: number
+  /** 不透明度（%） */
+  opacity: number
+}
 export type SilenceMode = 'standby' | 'blackout' | 'continue'
 
 export interface Point {
@@ -111,6 +156,11 @@ export type OutputCommand =
   /** 無音時・手動の待機表示（R13） */
   | { type: 'standby'; on: boolean; item: MediaItem | null; fadeMs: number }
   | { type: 'correction'; value: OutputCorrection }
+  /** ロゴ・文字の重ね表示（R22）：中身を差し替える（null で外す） */
+  | { type: 'overlay'; content: OverlayContent | null }
+  | { type: 'overlayLayout'; layout: OverlayLayout }
+  /** フェードの度合い（0〜1）と脈動の大きさの倍率。毎フレーム送る */
+  | { type: 'overlayLevel'; level: number; scale: number }
 
 /** 出力ウィンドウ → 操作ウィンドウへの通知 */
 export type OutputEvent =
@@ -171,6 +221,21 @@ export interface Params {
   /** 長い動画（R15） */
   segmentSeconds: number
   longVideoBoost: boolean
+  /** ロゴ・文字の重ね表示（R22）：たまに自動で出すか */
+  overlayAuto: boolean
+  /** 抽選の間隔（拍） */
+  overlayIntervalBeats: 8 | 16 | 32 | 64
+  /** 抽選に当たる確率 0〜100 */
+  overlayProbability: number
+  /** 1回に出す長さ（拍） */
+  overlayDurationBeats: number
+  overlayPosition: OverlayPosition
+  /** 大きさ（画面の高さに対する %） */
+  overlaySize: number
+  /** 不透明度 0〜100 */
+  overlayOpacity: number
+  /** 拍に合わせて少し脈動させる */
+  overlayPulse: boolean
 }
 
 export const DEFAULT_PARAMS: Params = {
@@ -226,7 +291,15 @@ export const DEFAULT_PARAMS: Params = {
   silenceSeconds: 5,
   silenceFadeSeconds: 2,
   segmentSeconds: 30,
-  longVideoBoost: false
+  longVideoBoost: false,
+  overlayAuto: true,
+  overlayIntervalBeats: 32,
+  overlayProbability: 50,
+  overlayDurationBeats: 8,
+  overlayPosition: 'center',
+  overlaySize: 30,
+  overlayOpacity: 90,
+  overlayPulse: false
 }
 
 /** 古い設定ファイルや一部だけの値を、今の形に補う */
@@ -280,6 +353,8 @@ export interface Settings {
   activeCorrection: string
   /** 動画の区間ごとの再生回数（R15）。素材 ID → 区間ごとの回数 */
   segmentCounts: Record<string, number[]>
+  /** 重ねる文字（R22） */
+  overlayTexts: OverlayText[]
 }
 
 /** iPad などのリモート操作（R16） */
@@ -302,6 +377,8 @@ export interface ControlState {
   activePreset: number
   groups: { name: string; count: number; enabled: boolean }[]
   activeEffects: EffectId[]
+  /** ロゴ・文字を重ねて表示中か（R22） */
+  overlay: boolean
   nowName: string
   nextName: string
 }
